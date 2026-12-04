@@ -11,7 +11,9 @@ const BTN_DOWN: u8 = 1 << 1;
 const BTN_LEFT: u8 = 1 << 2;
 const BTN_RIGHT: u8 = 1 << 3;
 
-// 0 = Rumput, 1 = Dinding, 2 = Lantai Es
+// 0 = Rumput, 1 = Dinding, 2 = Lantai Es, 3 = Petak Angin (Wind Zone)
+// Vektor dorong angin w = (wx, wy), ditambahkan ke player_vel tiap frame di tile 3
+const WIND: (f32, f32) = (0.8, 0.0);
 const MAP: [[u8; 15]; 10] = [
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     [1, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 1],
@@ -20,8 +22,8 @@ const MAP: [[u8; 15]; 10] = [
     [1, 0, 0, 2, 1, 2, 2, 2, 2, 2, 1, 2, 0, 0, 1],
     [1, 0, 0, 2, 2, 2, 2, 1, 2, 2, 2, 2, 0, 0, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+    [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 0, 0, 1],
+    [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 0, 0, 1],
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
 ];
 
@@ -117,6 +119,10 @@ impl GameEngine {
         } else {
             self.player_vel = input.normalize().scale(1.5);
         }
+        // Wind Zone: v_baru = v_pemain + w (penjumlahan vektor, Bab 3)
+        if tile == 3 {
+            self.player_vel = self.player_vel.add(Vec2::new(WIND.0, WIND.1));
+        }
 
         let mut next = self.player_pos.add(self.player_vel);
         if self.hits_wall(next.x, self.player_pos.y) {
@@ -198,9 +204,18 @@ impl GameEngine {
                 let c = match MAP[ty][tx] {
                     1 => [45, 90, 55, 255],
                     2 => [165, 225, 250, 255],
+                    3 => [190, 170, 235, 255],
                     _ => [130, 200, 100, 255],
                 };
-                self.draw_rect(tx as i32 * 16, ty as i32 * 16, 16, 16, c);
+                let (bx, by) = (tx as i32 * 16, ty as i32 * 16);
+                self.draw_rect(bx, by, 16, 16, c);
+                if MAP[ty][tx] == 3 {
+                    // panah kecil searah angin (w): batang + kepala panah
+                    let arrow = [255, 255, 255, 255];
+                    self.draw_rect(bx + 3, by + 7, 8, 2, arrow);
+                    self.draw_rect(bx + 9, by + 5, 2, 6, arrow);
+                    self.draw_rect(bx + 11, by + 6, 2, 4, arrow);
+                }
             }
         }
         let (tx, ty) = (self.trainer_pos.x as i32, self.trainer_pos.y as i32);
