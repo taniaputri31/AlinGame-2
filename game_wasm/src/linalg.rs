@@ -57,8 +57,10 @@ impl Vec2 {
 
     /// TUGAS 5 (Bab 3.3): Hitung kecepatan luncur dengan mengurangi komponen yang sejajar dengan vektor normal dinding.
     /// Rumus `v_slide = v - proj_normal(v)`
-    pub fn slide_along_wall(self, _wall_normal: Vec2) -> Vec2 {
-        todo!("Implementasikan komponen ortogonal terhadap normal dinding")
+    pub fn slide_along_wall(self, wall_normal: Vec2) -> Vec2 {
+        // v_slide = v - proj_n(v): buang komponen yang menembus dinding,
+        // sisakan komponen yang sejajar permukaan dinding.
+        self.sub(self.project_onto(wall_normal))
     }
 }
 
@@ -66,14 +68,32 @@ impl Vec2 {
 /// Kembalikan `true` jika jarak ke pemain tidak melebihi `range` dan sudut antara arah
 /// hadap Trainer dan arah ke pemain tidak melebihi `fov_degrees / 2`.
 pub fn trainer_can_see(
-    _trainer_pos: Vec2,
-    _trainer_dir: Vec2,
-    _player_pos: Vec2,
-    _range: f32,
-    _fov_degrees: f32,
+    trainer_pos: Vec2,
+    trainer_dir: Vec2,
+    player_pos: Vec2,
+    range: f32,
+    fov_degrees: f32,
 ) -> bool {
-    let _ = PI; // Gunakan (fov_degrees * 0.5 * PI / 180.0).cos()
-    todo!("Implementasikan deteksi jarak (Norm) dan sudut pandang (Dot Product)")
+    // 1) Cek jarak memakai norma: ||p - t|| <= range
+    let to_player = player_pos.sub(trainer_pos);
+    let dist = to_player.norm();
+    if dist > range {
+        return false;
+    }
+    // Pemain tepat di posisi Trainer: dianggap terlihat.
+    if dist < 1e-6 {
+        return true;
+    }
+    // Trainer tanpa arah hadap yang valid tidak bisa melihat apa pun.
+    let facing = trainer_dir.normalize();
+    if facing.norm() < 1e-6 {
+        return false;
+    }
+    // 2) Cek sudut memakai dot product dua vektor satuan:
+    //    cos(theta) = f . d  >=  cos(fov / 2)
+    let cos_theta = facing.dot(to_player.normalize());
+    let cos_half_fov = (fov_degrees * 0.5 * PI / 180.0).cos();
+    cos_theta >= cos_half_fov
 }
 
 // ==========================================
