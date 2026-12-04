@@ -14,13 +14,13 @@ const BTN_RIGHT: u8 = 1 << 3;
 // 0 = Rumput, 1 = Dinding, 2 = Lantai Es
 const MAP: [[u8; 15]; 10] = [
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    [1, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 1],
+    [1, 0, 0, 2, 2, 1, 2, 2, 2, 1, 2, 2, 0, 0, 1],
+    [1, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 1],
+    [1, 0, 0, 2, 1, 2, 2, 2, 2, 2, 1, 2, 0, 0, 1],
+    [1, 0, 0, 2, 2, 2, 2, 1, 2, 2, 2, 2, 0, 0, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 0, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 0, 2, 2, 2, 2, 2, 0, 0, 1, 1, 0, 0, 1],
-    [1, 0, 0, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
 ];
@@ -45,6 +45,9 @@ pub struct GameEngine {
     patrol_a: Vec2,
     patrol_b: Vec2,
     patrol_to_b: bool,
+    trainer2_pos: Vec2,
+    trainer2_dir: Vec2,
+    spotted2: bool,
 }
 
 #[wasm_bindgen]
@@ -62,6 +65,9 @@ impl GameEngine {
             patrol_a: Vec2::new(176.0, 96.0),
             patrol_b: Vec2::new(112.0, 96.0),
             patrol_to_b: true,
+            trainer2_pos: Vec2::new(192.0, 16.0),
+            trainer2_dir: Vec2::new(-1.0, 1.0).normalize(),
+            spotted2: false,
         };
         engine.render();
         engine
@@ -76,7 +82,7 @@ impl GameEngine {
     }
 
     pub fn is_spotted(&self) -> bool {
-        self.spotted
+        self.spotted || self.spotted2
     }
 
     pub fn get_pos_x(&self) -> f32 {
@@ -140,6 +146,16 @@ impl GameEngine {
             72.0,
             60.0,
         );
+
+        // Trainer 2: sudut pandang lebih lebar (100 derajat), jangkauan lebih pendek
+        self.spotted2 = trainer_can_see(
+            self.trainer2_pos,
+            self.trainer2_dir,
+            self.player_pos,
+            64.0,
+            100.0,
+        );
+
         self.render();
     }
 
@@ -198,6 +214,18 @@ impl GameEngine {
             self.draw_rect(tx + 6, ty - 12, 4, 8, [255, 50, 50, 255]);
             self.draw_rect(tx + 6, ty - 2, 4, 2, [255, 50, 50, 255]);
         }
+
+        // Trainer 2 (ungu)  <-- TAMBAHAN: mulai dari sini
+        let (t2x, t2y) = (self.trainer2_pos.x as i32, self.trainer2_pos.y as i32);
+        self.draw_rect(t2x + 2, t2y + 2, 12, 12, [150, 60, 200, 255]);
+        let f2x = t2x + 7 + (self.trainer2_dir.x * 4.0) as i32;
+        let f2y = t2y + 7 + (self.trainer2_dir.y * 4.0) as i32;
+        self.draw_rect(f2x, f2y, 2, 2, [255, 235, 120, 255]);
+        if self.spotted2 {
+            self.draw_rect(t2x + 6, t2y - 12, 4, 8, [255, 50, 50, 255]);
+            self.draw_rect(t2x + 6, t2y - 2, 4, 2, [255, 50, 50, 255]);
+        }
+        
         self.draw_rect(
             self.player_pos.x as i32 + 2,
             self.player_pos.y as i32 + 2,
