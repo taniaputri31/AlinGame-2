@@ -168,3 +168,17 @@ Unggah hasil pekerjaanmu pada penugasan di **Microsoft Teams** dengan menyertaka
 2. **Berkas `server/game.db`** hasil pengujianmu sendiri di dalam paket pengumpulan (berisi minimal satu akun dengan nama atau NIM-mu, serta kolom baru hasil migrasi SQLite). *(Catatan: apabila kamu juga meng-commit ke Git pribadi, file `.db` ada di `.gitignore`, sehingga perlu ditambahkan eksplisit dengan `git add -f server/game.db`.)*
 3. **Penjelasan singkat (3-5 kalimat)** di bagian bawah `README.md` (dan pada Isian 5.1 di Jobsheet) mengenai **modifikasi vektor** yang kamu buat.
 4. **Berkas [`docs/JOBSHEET_BAB3_VECTOR_VALLEY.docx`](docs/JOBSHEET_BAB3_VECTOR_VALLEY.docx)** yang telah diisi lengkap (potongan kode, tangkapan layar yang menunjukkan terminal, peramban, dan isi `game.db`, serta jawaban analisis).
+
+---
+
+### Modifikasi Vektor Tantangan C: Visualisasi Vektor
+
+Pada tantangan ini, game menampilkan vektor secara langsung di layar permainan dalam bentuk panah.
+
+Ada dua panah yang ditampilkan. **Panah kuning** menunjukkan arah hadap Trainer, sedangkan **panah cyan** menunjukkan arah dan kecepatan gerak pemain. Panah kuning dibuat dari vektor arah Trainer (`trainer_dir`) yang panjangnya dikalikan 20 piksel. Sementara itu, panah cyan dibuat dari vektor kecepatan pemain (`player_vel`) yang dikalikan 8 agar terlihat jelas di layar.
+
+Arah panah mengikuti arah vektornya, sedangkan panjang panah menunjukkan besar atau kekuatan vektor tersebut. Jadi, saat pemain berlari, panah cyan akan menjadi lebih panjang. Saat pemain melambat, panah akan memendek. Ketika pemain terkena dorongan Wind Zone, arah dan panjang panah juga ikut berubah sesuai kecepatannya.
+
+Untuk menggambar garis panah, game menggunakan algoritma Bresenham, yaitu cara menggambar garis dari titik awal menuju titik akhir secara bertahap. Kepala panah dibuat dengan memutar arah vektor menggunakan matriks rotasi sebesar `+0,5` dan `-0,5` radian agar membentuk dua sisi ujung panah.
+
+Dengan visualisasi ini, arah hadap Trainer dan arah gerak pemain bisa dilihat langsung saat game berjalan. Kita juga dapat lebih mudah memahami bagaimana fungsi `trainer_can_see()` menggunakan dot product untuk menentukan apakah pemain berada dalam jangkauan pandang Trainer.
