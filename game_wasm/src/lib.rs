@@ -198,6 +198,55 @@ impl GameEngine {
         }
     }
 
+    fn put_pixel(&mut self, x: i32, y: i32, rgba: [u8; 4]) {
+        if x >= 0 && x < WIDTH as i32 && y >= 0 && y < HEIGHT as i32 {
+            let idx = ((y as usize) * WIDTH + (x as usize)) * 4;
+            self.buffer[idx..idx + 4].copy_from_slice(&rgba);
+        }
+    }
+
+    /// Garis lurus antara dua titik (algoritma Bresenham).
+    fn draw_line(&mut self, a: Vec2, b: Vec2, rgba: [u8; 4]) {
+        let (mut x, mut y) = (a.x.round() as i32, a.y.round() as i32);
+        let (x1, y1) = (b.x.round() as i32, b.y.round() as i32);
+        let (dx, dy) = ((x1 - x).abs(), -(y1 - y).abs());
+        let (sx, sy) = (if x < x1 { 1 } else { -1 }, if y < y1 { 1 } else { -1 });
+        let mut err = dx + dy;
+        loop {
+            self.put_pixel(x, y, rgba);
+            if x == x1 && y == y1 {
+                break;
+            }
+            let e2 = 2 * err;
+            if e2 >= dy {
+                err += dy;
+                x += sx;
+            }
+            if e2 <= dx {
+                err += dx;
+                y += sy;
+            }
+        }
+    }
+
+    /// Gambar vektor `v` sebagai panah yang berpangkal di `origin`.
+    /// Arah panah = arah vektor, panjang panah = ||v|| (dalam piksel).
+    /// Kepala panah: vektor -v/||v|| (panjang 4 px) diputar +/- 0.5 rad
+    /// dengan matriks rotasi [cos -sin; sin cos].
+    fn draw_vector(&mut self, origin: Vec2, v: Vec2, rgba: [u8; 4]) {
+        if v.norm() < 1.0 {
+            return;
+        }
+        let tip = origin.add(v);
+        self.draw_line(origin, tip, rgba);
+        let back = v.normalize().scale(-4.0);
+        let (c, s) = (0.5f32.cos(), 0.5f32.sin());
+        let left = Vec2::new(back.x * c - back.y * s, back.x * s + back.y * c);
+        let right = Vec2::new(back.x * c + back.y * s, -back.x * s + back.y * c);
+        self.draw_line(tip, tip.add(left), rgba);
+        self.draw_line(tip, tip.add(right), rgba);
+    }
+
     fn render(&mut self) {
         for ty in 0..10 {
             for tx in 0..15 {
@@ -248,5 +297,15 @@ impl GameEngine {
             12,
             [225, 55, 55, 255],
         );
+
+        // ===== Tantangan C: Visualisasi Vektor =====
+        // 1) Vektor arah hadap Trainer (satuan x 20 px), berpangkal di pusat kotak Trainer.
+        let c1 = self.trainer_pos.add(Vec2::new(8.0, 8.0));
+        self.draw_vector(c1, self.trainer_dir.scale(20.0), [255, 235, 120, 255]);
+        let c2 = self.trainer2_pos.add(Vec2::new(8.0, 8.0));
+        self.draw_vector(c2, self.trainer2_dir.scale(20.0), [255, 235, 120, 255]);
+        // 2) Vektor kecepatan pemain (dikali 8 supaya terlihat), berpangkal di pusat pemain.
+        let cp = self.player_pos.add(Vec2::new(8.0, 8.0));
+        self.draw_vector(cp, self.player_vel.scale(8.0), [40, 230, 255, 255]);
     }
 }
