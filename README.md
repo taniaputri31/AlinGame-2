@@ -179,6 +179,18 @@ Saat pusat pemain berada di tile ini, vektor dorong konstan $\mathbf{w} = (0{,}8
 
 Hasil pengujian unit menunjukkan perpindahan pemain sesuai perhitungan tersebut, dan di luar petak angin pemain bergerak seperti biasa.
 
+### Modifikasi Vektor Tantangan B: Trainer Patrol
+
+Pada tantangan ini, Trainer yang awalnya diam di satu tempat dibuat berjalan bolak-balik di antara dua titik patroli. Arah pandangan Trainer ikut berubah mengikuti arah jalannya, sehingga area yang bisa dilihat Trainer juga ikut bergeser.
+
+Ada tiga data baru di `lib.rs`. `patrol_a` berisi titik $(176, 96)$ dan `patrol_b` berisi titik $(112, 96)$ sebagai dua ujung jalur patroli. `patrol_to_b` adalah penanda yang menunjukkan Trainer sedang menuju titik B atau titik A.
+
+Pada setiap frame, game memilih tujuan sesuai penanda tersebut, lalu menghitung selisih posisi antara tujuan dan Trainer, yaitu $\vec{d} = \text{tujuan} - \text{posisi}_{Trainer}$. Jika panjang selisih ini kurang dari $1$ piksel (${\lVert \vec{d} \rVert} < 1$), Trainer dianggap sudah sampai dan penanda `patrol_to_b` dibalik agar Trainer berjalan ke arah sebaliknya. Jika belum sampai, arah hadap Trainer diubah menjadi vektor satuan dari selisih tersebut, $\vec{u} = \frac{\vec{d}}{\lVert \vec{d} \rVert}$, lalu posisi Trainer digeser sebesar $0{,}5$ piksel per frame ke arah itu: $\text{posisi}_{baru} = \text{posisi}_{lama} + 0{,}5\,\vec{u}$.
+
+Vektor satuan dipakai supaya kecepatan Trainer selalu sama ($0{,}5$ piksel per frame), berapa pun jarak ke tujuannya. Vektor ini dihitung dengan fungsi `normalize()` di `linalg.rs`, yang mengembalikan vektor nol jika panjangnya hampir nol agar tidak terjadi pembagian dengan nol.
+
+Setelah posisi dan arah baru dihitung, fungsi `trainer_can_see()` dipanggil seperti biasa. Karena `trainer_dir` ikut berubah, area pandang Trainer ikut berputar. Hasil pengujian menunjukkan Trainer berjalan bolak-balik di antara kedua titik, panah kuning mengikuti arah jalannya, dan pemain terdeteksi jika masuk ke area pandang yang sedang menghadap ke arahnya.
+
 ### Modifikasi Vektor Tantangan C: Visualisasi Vektor
 
 Pada tantangan ini, game menampilkan vektor secara langsung di layar permainan dalam bentuk panah.
@@ -190,3 +202,13 @@ Arah panah mengikuti arah vektornya, sedangkan panjang panah menunjukkan besar a
 Untuk menggambar garis panah, game menggunakan algoritma Bresenham, yaitu cara menggambar garis dari titik awal menuju titik akhir secara bertahap. Kepala panah dibuat dengan memutar arah vektor menggunakan matriks rotasi sebesar `+0,5` dan `-0,5` radian agar membentuk dua sisi ujung panah.
 
 Dengan visualisasi ini, arah hadap Trainer dan arah gerak pemain bisa dilihat langsung saat game berjalan. Kita juga dapat lebih mudah memahami bagaimana fungsi `trainer_can_see()` menggunakan dot product untuk menentukan apakah pemain berada dalam jangkauan pandang Trainer.
+
+### Modifikasi Vektor Tantangan D: Custom Map & Obstacle
+
+Pada tantangan ini, peta game diganti dengan desain sendiri berukuran $15 \times 10$ tile. Baris 1 sampai 5 berisi area es dengan beberapa tile tembok di dalamnya sebagai rintangan, sedangkan baris 6 sampai 8 berisi area rumput. Bagian tepi peta tetap memakai tembok. Tembok di area es membuat pemain tidak langsung berhenti saat menabraknya. Pergerakan pemain dihitung dengan `slide_along_wall()`, yang membuang bagian gerakan yang menembus tembok dan hanya menyisakan bagian yang sejajar dengan tembok: $\vec{v}_{baru} = \vec{v} - \text{proj}_{\vec{n}}\vec{v}$. Proyeksinya dihitung dengan rumus $\text{proj}_{\vec{a}}\vec{v} = \frac{\vec{v} \cdot \vec{a}}{\vec{a} \cdot \vec{a}}\,\vec{a}$, dengan $\vec{n}$ adalah vektor normal tembok. Dengan cara ini, pemain yang menabrak tembok akan meluncur menyusuri tembok, bukan menembusnya.
+
+Pada tantangan ini ditambahkan juga satu Trainer baru (Trainer 2) yang berdiri di titik $(192, 16)$ dan menghadap ke kiri-bawah dengan arah $\vec{u} = \frac{(-1, 1)}{\lVert (-1, 1) \rVert}$. Trainer 2 memakai jarak pandang $64$ dan sudut pandang $100^\circ$, sedangkan Trainer 1 memakai jarak pandang $72$ dan sudut pandang $60^\circ$. Dengan begitu, Trainer 2 punya area pandang yang lebih lebar tetapi lebih pendek.
+
+Pemain dianggap terdeteksi oleh sebuah Trainer jika dua syarat terpenuhi. Pertama, jarak ke pemain tidak lebih dari jarak pandang ($\lVert \vec{d} \rVert \le \text{range}$). Kedua, sudut antara arah hadap Trainer dan arah ke pemain tidak lebih besar dari setengah sudut pandang, yaitu $\cos\theta \ge \cos\left(\frac{\text{FOV}}{2}\right)$ dengan $\cos\theta = \hat{d} \cdot \hat{u}$. Karena sekarang ada dua Trainer, status terdeteksi dibuat dari gabungan keduanya, yaitu `is_spotted()` bernilai benar jika `spotted` atau `spotted2` bernilai benar.
+
+Trainer 2 digambar dengan warna ungu dan menampilkan tanda `!` saat melihat pemain. Trainer 2 digambar sebelum pemain supaya tidak menutupi pemain. Hasil pengujian menunjukkan peta baru tampil dengan benar, pemain meluncur menyusuri tembok di area es, dan kedua Trainer dapat mendeteksi pemain sesuai jarak dan sudut pandang masing-masing.
