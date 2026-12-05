@@ -177,7 +177,7 @@ Pada tantangan ini, game menampilkan vektor secara langsung di layar permainan d
 
 Ada dua panah yang ditampilkan. **Panah kuning** menunjukkan arah hadap Trainer, sedangkan **panah cyan** menunjukkan arah dan kecepatan gerak pemain. Panah kuning dibuat dari vektor arah Trainer (`trainer_dir`) yang panjangnya dikalikan 20 piksel. Sementara itu, panah cyan dibuat dari vektor kecepatan pemain (`player_vel`) yang dikalikan 8 agar terlihat jelas di layar.
 
-Arah panah mengikuti arah vektornya, sedangkan panjang panah menunjukkan besar atau kekuatan vektor tersebut. Jadi, saat pemain berlari, panah cyan akan menjadi lebih panjang. Saat pemain melambat, panah akan memendek. Ketika pemain terkena dorongan Wind Zone, arah dan panjang panah juga ikut berubah sesuai kecepatannya.
+Arah panah mengikuti arah vektornya, sedangkan panjang panah menunjukkan besar atau kekuatan vektor tersebut. Jadi, saat kecepatan pemain bertambah, panah cyan akan menjadi lebih panjang. Saat pemain melambat, panah akan memendek. Ketika pemain terkena dorongan Wind Zone, arah dan panjang panah juga ikut berubah sesuai kecepatannya.
 
 Untuk menggambar garis panah, game menggunakan algoritma Bresenham, yaitu cara menggambar garis dari titik awal menuju titik akhir secara bertahap. Kepala panah dibuat dengan memutar arah vektor menggunakan matriks rotasi sebesar `+0,5` dan `-0,5` radian agar membentuk dua sisi ujung panah.
 
