@@ -171,6 +171,14 @@ Unggah hasil pekerjaanmu pada penugasan di **Microsoft Teams** dengan menyertaka
 
 ---
 
+### Modifikasi Vektor Tantangan A: Wind Zone
+
+Pada tantangan ini, saya menambahkan *tile* baru bernilai `3` (Petak Angin) pada `MAP` di `game_wasm/src/lib.rs`. Petak angin berwarna ungu muda dengan panah putih dan berada di area rumput bagian bawah peta (baris 7-8, kolom 6-9).
+
+Saat pusat pemain berada di tile ini, vektor dorong konstan $\mathbf{w} = (0{,}8;\ 0)$ dijumlahkan ke kecepatan pemain pada setiap frame dengan rumus $\mathbf{v}_{baru} = \mathbf{v}_{pemain} + \mathbf{w}$. Operasi ini memakai penjumlahan vektor (`Vec2::add`) dari Bab 3. Pemain yang diam akan terdorong ke kanan sebesar 0,8 piksel per frame. Pemain yang berjalan ke kanan menjadi lebih cepat ($1{,}5 + 0{,}8 = 2{,}3$), sedangkan pemain yang berjalan ke kiri menjadi lebih lambat ($-1{,}5 + 0{,}8 = -0{,}7$).
+
+Hasil pengujian unit menunjukkan perpindahan pemain sesuai perhitungan tersebut, dan di luar petak angin pemain bergerak seperti biasa.
+
 ### Modifikasi Vektor Tantangan C: Visualisasi Vektor
 
 Pada tantangan ini, game menampilkan vektor secara langsung di layar permainan dalam bentuk panah.
