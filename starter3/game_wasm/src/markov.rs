@@ -14,8 +14,34 @@ pub fn advance<const N: usize>(
 /// Find a stationary distribution of a two-state chain by power iteration.
 /// A chain with two absorbing states keeps the uniform starting distribution.
 pub fn stationary(transition: Transition) -> Distribution {
-    let _ = transition;
-    todo!("Implement power iteration for the stationary distribution")
+    let mut p = transition;
+    // Kalikan matriks dengan dirinya sendiri berulang kali(2^60 langkah) hingga peluangnya stabil (konvergen)
+    for _ in 0..60 {
+        let mut next_p = [[0.0; 2]; 2];
+        for col in 0..2 {
+            for row in 0..2 {
+                next_p[row][col] = p[row][0] * p[0][col] + p[row][1] * p[1][col];
+            }
+            let col_sum = next_p[0][col] + next_p[1][col];
+            if col_sum > 0.0 {
+                next_p[0][col] /= col_sum;
+                next_p[1][col] /= col_sum;
+            }
+        }
+        p = next_p;
+    }
+
+    // Hitung peluang akhir dari kondisi awal yang sama besar [0.5, 0.5]
+    let mut pi = [
+        0.5 * (p[0][0] + p[0][1]),
+        0.5 * (p[1][0] + p[1][1]),
+    ];
+    let sum = pi[0] + pi[1];
+    if sum > 0.0 {
+        pi[0] /= sum;
+        pi[1] /= sum;
+    }
+    pi
 }
 
 /// Sample a state and return the updated RNG seed along with the state index.
