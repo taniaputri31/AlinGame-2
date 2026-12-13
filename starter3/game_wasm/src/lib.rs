@@ -5,10 +5,19 @@ use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
 const ENEMY_TRANSITION: Transition = [[0.8, 0.3], [0.2, 0.7]];
-// The weather states are clear, cloudy, and rain in that order.
-const WEATHER_TRANSITION: Transition<3> =
-    [[0.70, 0.25, 0.10], [0.25, 0.50, 0.35], [0.05, 0.25, 0.55]];
-const WEATHER_STATES: [Distribution<3>; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+// The weather states are clear, cloudy, rain, and storm in that order.
+const WEATHER_TRANSITION: Transition<4> = [
+    [0.70, 0.25, 0.10, 0.05],
+    [0.25, 0.45, 0.30, 0.15],
+    [0.05, 0.25, 0.50, 0.40],
+    [0.00, 0.05, 0.10, 0.40],
+];
+const WEATHER_STATES: [Distribution<4>; 4] = [
+    [1.0, 0.0, 0.0, 0.0],
+    [0.0, 1.0, 0.0, 0.0],
+    [0.0, 0.0, 1.0, 0.0],
+    [0.0, 0.0, 0.0, 1.0],
+];
 const ENEMY_ACTIONS: [Action; 2] = [Action::Attack, Action::Guard];
 
 struct Combatant {
@@ -125,7 +134,7 @@ struct Snapshot<'a> {
     player_hp: u8,
     enemy_hp: u8,
     probabilities: Distribution,
-    weather_probabilities: Distribution<3>,
+    weather_probabilities: Distribution<4>,
     outcome: Outcome,
 }
 
@@ -133,7 +142,7 @@ struct Snapshot<'a> {
 pub struct Game {
     seed: u32,
     weather: u8,
-    weather_probabilities: Distribution<3>,
+    weather_probabilities: Distribution<4>,
     catches: Vec<u8>,
     active_slime: u8,
     battle: Option<Battle>,
@@ -142,10 +151,10 @@ pub struct Game {
 #[wasm_bindgen]
 impl Game {
     /// Starters are separate from wild encounters and saved captures (IDs 1 to 3).
-    /// Weather IDs 0, 1, and 2 mean clear, cloudy, and rain. Unknown IDs start clear.
+    /// Weather IDs 0, 1, 2, and 3 mean clear, cloudy, rain, and storm. Unknown IDs start clear.
     #[wasm_bindgen(constructor)]
     pub fn new(seed: u32, weather: u8, catches: Vec<u8>) -> Self {
-        let weather = if weather <= 2 { weather } else { 0 };
+        let weather = if weather <= 3 { weather } else { 0 };
         let mut owned = Vec::new();
         for id in catches {
             if (1..=3).contains(&id) && !owned.contains(&id) {
@@ -429,16 +438,16 @@ mod tests {
         let mut game = Game::new(0, 2, vec![0, 2, 2, 1, 4]);
         let initial = read(game.snapshot());
         assert_eq!(initial["catches"], json!([2, 1]));
-        assert_eq!(initial["weather_probabilities"], json!([0.0, 0.0, 1.0]));
+        assert_eq!(initial["weather_probabilities"], json!([0.0, 0.0, 1.0, 0.0]));
         assert_eq!(game.advance_weather(), 1);
         assert_eq!(
             read(game.snapshot())["weather_probabilities"],
-            json!([0.10, 0.35, 0.55])
+            json!([0.10, 0.30, 0.50, 0.10])
         );
         assert_eq!(game.advance_weather(), 1);
         assert_eq!(
             read(game.snapshot())["weather_probabilities"],
-            json!([0.25, 0.50, 0.25])
+            json!([0.25, 0.45, 0.25, 0.05])
         );
     }
 }
