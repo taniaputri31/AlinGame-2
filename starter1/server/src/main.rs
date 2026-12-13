@@ -22,8 +22,9 @@ use std::{
 use tokio::sync::Semaphore;
 use tower_http::services::ServeDir;
 
-const SESSION_COOKIE: &str = "vector_valley_session";
+const SESSION_COOKIE: &str = "vector_valley_session_starter1";
 const SESSION_TTL: Duration = Duration::from_secs(8 * 60 * 60);
+const DEFAULT_PORT: u16 = 3001;
 
 type ApiError = (StatusCode, Json<ErrRes>);
 
