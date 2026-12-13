@@ -18,7 +18,11 @@
     #sign-title { color: #e0af68; }
     #btn-save:disabled { opacity: 0.5; cursor: not-allowed; }
     .screen { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 8px; min-height: 0; }
-    canvas { width: 100%; max-width: 720px; min-height: 0; aspect-ratio: 3/2; object-fit: contain; image-rendering: pixelated; border: 4px solid #414868; border-radius: 8px; background: #11131c; }
+    canvas { width: 100%; max-width: 720px; min-height: 0; aspect-ratio: 3/2; object-fit: contain; image-rendering: pixelated; border: 4px solid #89dceb; border-radius: 8px; background: #dceeff; box-shadow: 0 8px 28px #08111fcc, 0 0 18px #89dceb33; }
+    body { background: radial-gradient(circle at 50% 15%, #26416b 0%, #16243d 55%, #0f1829 100%); }
+    .topbar { background: #1a2c49cc; border-bottom: 1px solid #89dceb55; backdrop-filter: blur(6px); }
+    #login-box { background: radial-gradient(circle at 50% 20%, #2a4978 0%, #15233b 65%, #0e1726 100%); }
+    #hud { color: #d6ecff; }
     .controls { display: none; padding: 8px 24px; justify-content: center; align-items: center; background: #24283b; }
     @media (pointer: coarse) { .controls { display: flex; } }
     .dpad { display: grid; grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(3, 48px); gap: 4px; }
@@ -82,7 +86,7 @@
   <div class="screen">
     <div class="game-view">
       <canvas id="gba" width="240" height="160"></canvas>
-      <p id="sign-hint" aria-live="polite" hidden><strong id="sign-title">JTK POLBAN 2026 - MR</strong><br><span id="sign-message"></span></p>
+      <p id="sign-hint" aria-live="polite" hidden><strong id="sign-title">FROZEN DI CIWARUGA</strong><br><span id="sign-message"></span></p>
     </div>
     <p id="hud">Login untuk mulai bermain.</p>
     <p id="inventory" aria-live="polite"></p>
@@ -181,10 +185,10 @@
     let leaving = false;
 
     let engine = null;
-    const spritePreference = 'vector-valley-sprint02-sprites';
-    let spritesEnabled = false;
+    const spritePreference = 'vector-valley-sprint02-elsa-sprites';
+    let spritesEnabled = true;
     try {
-      spritesEnabled = localStorage.getItem(spritePreference) === 'on';
+      spritesEnabled = localStorage.getItem(spritePreference) !== 'off';
     } catch {
       // The toggle still works if browser storage is unavailable.
     }
@@ -440,7 +444,7 @@
 
         let wasmMod;
         try {
-          wasmMod = await import('./pkg/game_wasm.js?v=sprint02-starter');
+          wasmMod = await import('./pkg/game_wasm.js?v=sprint02-elsa2');
         } catch (impErr) {
           loginErr.textContent = 'WASM belum dikompilasi. Jalankan: cd game_wasm && wasm-pack build --target web --out-dir ../public/pkg';
           console.error(impErr);
@@ -448,7 +452,7 @@
         }
 
         const wasm = await wasmMod.default({
-          module_or_path: new URL('./pkg/game_wasm_bg.wasm?v=sprint02-starter', import.meta.url),
+          module_or_path: new URL('./pkg/game_wasm_bg.wasm?v=sprint02-elsa2', import.meta.url),
         });
         engine = new wasmMod.GameEngine(data.pos_x, data.pos_y, data.bridge_open);
         if (typeof engine.set_sprites_enabled !== 'function' || typeof engine.near_signpost !== 'function') {
