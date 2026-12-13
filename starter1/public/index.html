@@ -67,6 +67,13 @@
     const saveBtn = document.getElementById('btn-save');
     const unameInput = document.getElementById('uname');
     const upassInput = document.getElementById('upass');
+    // Oper sesi antar level: ?user=<username> mengisi otomatis kolom nama pengguna.
+    // Hanya username yang dibawa lewat URL; kata sandi tetap diketik sendiri.
+    const userFromUrl = new URLSearchParams(location.search).get('user');
+    if (userFromUrl) {
+      unameInput.value = userFromUrl.trim();
+      upassInput.focus();
+    }
 
     let engine = null;
     let animId = null;
