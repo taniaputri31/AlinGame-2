@@ -45,6 +45,11 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
 .bar-stationary{background:#8cd3a1}
 .markov-diff{margin:.45rem 0 0;font-size:.85rem;color:#c9e3d4}
 @media(max-width:520px){.markov-grid{grid-template-columns:1fr}}
+.stats-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem;margin-top:.5rem}
+.stat-card{background:#1a2232;border:1px solid #454f65;border-radius:.5rem;padding:.65rem .75rem}
+.stat-card small{display:block;color:#aeb7cc;font-size:.8rem}
+.stat-card strong{font-size:1.15rem;color:#f4d081}
+@media(max-width:520px){.stats-grid{grid-template-columns:1fr}}
 </style>
 <div id="arrival-banner" class="arrival-banner" hidden role="status"></div>
 <div id="login-view">
@@ -136,6 +141,14 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
     <button type="button" id="stationary">Hitung peluang stasioner</button>
     <p id="stationary-result" class="prob" aria-live="polite"></p>
   </section>
+  <section id="trainer-stats">
+    <h2>Statistik Pelatih &amp; Koleksi</h2>
+    <div class="stats-grid">
+      <div class="stat-card"><small>Total Giliran</small><strong id="stat-turns">0</strong></div>
+      <div class="stat-card"><small>Rasio Menang Duel</small><strong id="stat-winrate">0 / 0 (0%)</strong></div>
+      <div class="stat-card"><small>Koleksi Slime Liar</small><strong id="stat-catches">0 / 3</strong></div>
+    </div>
+  </section>
   <section><h2>Histori giliran</h2><ol class="history" id="logs" reversed></ol></section>
 </main>
 <dialog id="sign-dialog" aria-labelledby="sign-title">
@@ -181,6 +194,18 @@ let busy = false;
 let battleView = false;
 let saveStatus = 'Siap';
 let currentUsername = '';
+let battleLogsCache = [];
+
+function renderStats(state) {
+  const totalTurns = battleLogsCache.length;
+  const finished = battleLogsCache.filter((t) => ['win', 'loss', 'captured'].includes(t.outcome));
+  const wins = finished.filter((t) => t.outcome === 'win' || t.outcome === 'captured').length;
+  const winRate = finished.length ? ((wins / finished.length) * 100).toFixed(1) : '0';
+
+  el('stat-turns').textContent = String(totalTurns);
+  el('stat-winrate').textContent = `${wins} / ${finished.length} (${winRate}%)`;
+  el('stat-catches').textContent = `${state.catches.length} / 3`;
+}
 
 const urlParams = new URLSearchParams(window.location.search);
 const urlUser = urlParams.get('user')?.trim() || '';
@@ -289,6 +314,7 @@ function render() {
   el('collection').textContent = `Koleksi · ${party.map((id) => partyNames[id]).join(', ')}`;
   el('weather').textContent = `Cuaca saat ini · ${weatherNames[state.weather]}`;
   el('weather-prob').textContent = `Peluang Cerah / Berawan / Hujan / Badai· ${percentages(state.weather_probabilities)}`;
+  renderStats(state);
   if (!battleView) return;
   el('back-to-map').hidden = fighting;
   el('back-to-map').disabled = blocked;
@@ -363,7 +389,10 @@ async function savePending() {
   render();
   try {
     await api('/api/progress', pending);
-    if (pending.turn) showTurn(pending.turn);
+    if (pending.turn) {
+      battleLogsCache.push(pending.turn);
+      showTurn(pending.turn);
+    }
     pending = null;
     saveStatus = 'Tersimpan';
     message.textContent = 'Progres tersimpan.';
@@ -400,6 +429,7 @@ login.addEventListener('submit', async (event) => {
     currentUsername = credentials.username.trim();
     const { state } = await api('/api/login', credentials);
     const logs = await api('/api/battle-logs');
+    battleLogsCache = logs;
     engine = new wasm.Game(crypto.getRandomValues(new Uint32Array(1))[0], state.weather, Uint8Array.from(state.catches));
     el('logs').replaceChildren();
     for (const turn of logs) showTurn(turn);
