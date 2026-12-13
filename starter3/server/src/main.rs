@@ -81,10 +81,10 @@ struct Turn {
 
 impl ProgressRequest {
     fn validate(&self) -> Result<(), ApiError> {
-        if !(0..=2).contains(&self.weather) {
+        if !(0..=3).contains(&self.weather) {
             return Err(api_error(
                 StatusCode::BAD_REQUEST,
-                "Cuaca harus bernilai 0 sampai 2.",
+                "Cuaca harus bernilai 0 sampai 3.",
             ));
         }
         let mut seen = [false; 3];
@@ -151,6 +151,10 @@ fn migrate_schema(conn: &mut Connection) -> rusqlite::Result<()> {
         (
             "03_weather_and_battle.sql",
             include_str!("../../migrations/03_weather_and_battle.sql"),
+        ),
+        (
+            "04_add_storm_weather.sql",
+            include_str!("../../migrations/04_add_storm_weather.sql"),
         ),
     ] {
         let applied = tx.query_row(

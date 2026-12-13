@@ -99,7 +99,7 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
   <h2 id="sign-title">POLBAN ALIN MR</h2>
   <p><strong>Bab 5 · Nilai eigen dan rantai Markov</strong></p>
   <p>Vektor kolom <var>x</var> memuat peluang tiap keadaan. Matriks <var>P</var> memuat peluang perpindahan. Satu langkah menghasilkan <strong><var>x</var><sub>k+1</sub> = <var>P x</var><sub>k</sub></strong>.</p>
-  <p>Saat Trainer mulai dalam keadaan Serang, langkah pertama memberi peluang 80% Serang dan 20% Bertahan. Game mengambil sampel aksi dari peluang itu. Cuaca memakai cara yang sama dengan tiga keadaan.</p>
+  <p>Saat Trainer mulai dalam keadaan Serang, langkah pertama memberi peluang 80% Serang dan 20% Bertahan. Game mengambil sampel aksi dari peluang itu. Cuaca memakai cara yang sama dengan empat keadaan.</p>
   <p>Saat duel Trainer, baca distribusi saat ini dan matriks. Hitung peluang Serang berikutnya, bulatkan ke satu angka desimal, lalu masukkan persentasenya sebelum memilih aksi. Kosongkan untuk melewati. Setiap prediksi tepat bernilai satu poin meski aksi yang terambil adalah Bertahan. Skor dihitung ulang setiap duel.</p>
   <p>Gunakan <strong>Hitung peluang stasioner</strong> untuk mencari distribusi yang tetap setelah dikalikan dengan <var>P</var>. Vektor itu memenuhi <var>Px</var> = <var>x</var> dengan nilai eigen 1.</p>
   <form method="dialog"><button class="primary" autofocus>Tutup</button></form>
@@ -119,7 +119,7 @@ const actions = [...document.querySelectorAll('[data-action]')];
 const names = ['Trainer', 'Slime Lumut', 'Slime Embun', 'Slime Senja'];
 const partyNames = ['Slime Tunas', ...names.slice(1), 'Slime Bara'];
 const slimeColors = ['', '', 'hue-rotate(95deg)', 'hue-rotate(295deg)', 'hue-rotate(300deg) saturate(1.55)'];
-const weatherNames = ['Cerah', 'Berawan', 'Hujan'];
+const weatherNames = ['Cerah', 'Berawan', 'Hujan', 'Badai'];
 const actionNames = { attack: 'Serang', guard: 'Bertahan', capture: 'Tangkap', none: 'Tidak bertindak' };
 const outcomeNames = { ongoing: 'Tanding berjalan', win: 'Menang', loss: 'Kalah', captured: 'Berhasil ditangkap', failed: 'Gagal menangkap' };
 let engine, battleId, maxPlayer, maxEnemy, pending;
@@ -183,7 +183,7 @@ function render() {
   companion.disabled = fighting || blocked;
   el('collection').textContent = `Koleksi · ${party.map((id) => partyNames[id]).join(', ')}`;
   el('weather').textContent = `Cuaca saat ini · ${weatherNames[state.weather]}`;
-  el('weather-prob').textContent = `Peluang Cerah / Berawan / Hujan · ${percentages(state.weather_probabilities)}`;
+  el('weather-prob').textContent = `Peluang Cerah / Berawan / Hujan / Badai· ${percentages(state.weather_probabilities)}`;
   if (!battleView) return;
   el('back-to-map').hidden = fighting;
   el('back-to-map').disabled = blocked;
