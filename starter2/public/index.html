@@ -28,9 +28,13 @@
     #login-form { display: flex; flex-direction: column; gap: 10px; align-items: center; }
     #login-form input, #login-form button { width: 240px; padding: 9px; border-radius: 4px; border: none; font-family: monospace; }
     #login-error { color: #f7768e; font-size: 12px; max-width: 280px; text-align: center; min-height: 16px; }
+    #arrival-banner { max-width: 320px; margin: 0; padding: 8px 12px; border: 1px solid #bb9af7; border-radius: 4px; background: #24283b; color: #e0d4ff; font-size: 12px; text-align: center; }
     #save-msg { color: #9ece6a; font-size: 12px; }
     #inventory { margin: 4px 0; color: #e0af68; font-size: 12px; text-align: center; }
     #inventory:empty { display: none; }
+    #portal-status { margin: 2px 0; font-size: 12px; color: #bb9af7; text-align: center; }
+    #btn-portal { padding: 8px 12px; border: 0; border-radius: 4px; background: #bb9af7; color: #1a1b26; font: inherit; cursor: pointer; }
+    #btn-portal:disabled { opacity: .5; cursor: not-allowed; }
     #hud { margin: 6px 0; font-size: 12px; color: #a9b1d6; text-align: center; }
     #btn-bridge, #bridge-dialog button { padding: 8px 12px; border: 0; border-radius: 4px; background: #e0af68; color: #1a1b26; font: inherit; cursor: pointer; }
     #bridge-dialog button:disabled { opacity: .5; cursor: default; }
@@ -41,15 +45,24 @@
     .basis-fields label { display: grid; gap: 4px; min-width: 0; }
     .basis-fields input, .basis-fields select { width: 100%; padding: 8px; font-size: 16px; }
     #basis-feedback { min-height: 2.6em; color: #e0af68; }
+    #det-readout { margin: 8px 0; padding: 8px; border-left: 4px solid #565f89; border-radius: 4px; background: #171925; font-size: 13px; line-height: 1.5; }
+    #det-readout.zero { color: #f7768e; border-left-color: #f7768e; }
+    #det-readout.nonzero { color: #9ece6a; border-left-color: #9ece6a; }
     #basis-preview { margin: 12px 0; }
     #basis-plot { display: block; width: 100%; height: clamp(110px, 23dvh, 196px); background: #171925; }
     #basis-preview figcaption { margin-top: 5px; line-height: 1.5; }
     #bridge-dialog .cancel { background: #414868; color: #fff; }
+    #attempt-log-box { margin-top: 14px; padding-top: 8px; border-top: 1px solid #414868; font-size: 12px; }
+    #attempt-log-box h3 { margin: 0 0 6px; font-size: 13px; }
+    #attempt-log { margin: 0; padding-left: 18px; max-height: 120px; overflow-y: auto; }
+    #attempt-log li.ok { color: #9ece6a; }
+    #attempt-log li.fail { color: #f7768e; }
   </style>
 </head>
 <body>
   <div id="login-box">
     <h3>Vector Valley · Menara Sprint 2</h3>
+    <p id="arrival-banner" hidden></p>
     <form id="login-form">
       <input id="uname" placeholder="Nama pengguna / NIM" autocomplete="username" required />
       <input id="upass" type="password" placeholder="Kata sandi akun uji" autocomplete="current-password" required />
@@ -74,6 +87,8 @@
     <p id="hud">Login untuk mulai bermain.</p>
     <p id="inventory" aria-live="polite"></p>
     <button id="btn-bridge" type="button" hidden>Periksa jembatan</button>
+    <p id="portal-status"></p>
+    <button id="btn-portal" type="button" hidden></button>
   </div>
   <div class="controls">
     <div class="dpad">
@@ -92,6 +107,7 @@
         <label>Kolom kedua<select id="basis-second" required></select></label>
       </div>
       <p id="basis-feedback" aria-live="polite"></p>
+      <p id="det-readout" aria-live="polite"></p>
       <div class="basis-fields">
         <label>c₁<input id="basis-c1" type="number" step="any" required /></label>
         <label>c₂<input id="basis-c2" type="number" step="any" required /></label>
@@ -105,6 +121,11 @@
         <button id="btn-bridge-cancel" type="button" class="cancel">Kembali</button>
       </p>
     </form>
+  <section id="attempt-log-box" aria-labelledby="attempt-log-title">
+      <h3 id="attempt-log-title">Riwayat percobaan</h3>
+      <p id="attempt-log-empty">Belum ada percobaan.</p>
+      <ul id="attempt-log"></ul>
+    </section>
   </dialog>
 
   <script type="module">
@@ -123,6 +144,20 @@
     const saveBtn = document.getElementById('btn-save');
     const unameInput = document.getElementById('uname');
     const upassInput = document.getElementById('upass');
+    const arrivalBanner = document.getElementById('arrival-banner');
+    let currentUser = '';
+    const urlParams = new URLSearchParams(location.search);
+    const arrivalUser = (urlParams.get('user') || '').trim().slice(0, 64);
+    const arrivalTexts = {
+      '1': 'Kamu tiba dari Lantai 1. Masukkan kata sandi untuk lanjut di Lantai 2.',
+      '3': 'Kamu kembali dari Lantai 3. Masukkan kata sandi untuk lanjut di Lantai 2.',
+    };
+    if (arrivalUser) {
+      unameInput.value = arrivalUser;
+      upassInput.focus();
+      arrivalBanner.textContent = arrivalTexts[urlParams.get('from')] || `Selamat datang di Lantai 2, ${arrivalUser}. Masukkan kata sandi untuk lanjut.`;
+      arrivalBanner.hidden = false;
+    }
     const inventoryEl = document.getElementById('inventory');
     const bridgeBtn = document.getElementById('btn-bridge');
     const bridgeDialog = document.getElementById('bridge-dialog');
@@ -132,7 +167,18 @@
     const basisC1 = document.getElementById('basis-c1');
     const basisC2 = document.getElementById('basis-c2');
     const basisFeedback = document.getElementById('basis-feedback');
+    const detReadout = document.getElementById('det-readout');
     const solveBtn = document.getElementById('btn-bridge-solve');
+    const portalStatusEl = document.getElementById('portal-status');
+    const portalBtn = document.getElementById('btn-portal');
+    const WORLD = { width: 384, height: 256 };
+    const CURRENT_FLOOR = 2;
+    const PORTALS = [
+      { label: 'L1', title: 'Lantai 1', port: 3001, x: 16, y: 176, w: 16, h: 32, needsBridge: false },
+      { label: 'L3', title: 'Lantai 3', port: 3003, x: 352, y: 112, w: 16, h: 32, needsBridge: true },
+    ];
+    let activePortal = null;
+    let leaving = false;
 
     let engine = null;
     const spritePreference = 'vector-valley-sprint02-sprites';
@@ -206,17 +252,45 @@
     }
 
     const plot = document.getElementById('basis-plot');
+    const fmt = (n) => String(Number(n.toFixed(4)));
+    function showDeterminant(a, b) {
+      detReadout.className = '';
+      if (!a || !b) {
+        detReadout.textContent = 'det(B) = ? · pilih dua vektor untuk melihat determinannya.';
+        return;
+      }
+      const det = a.x * b.y - a.y * b.x;
+      const zero = Math.abs(det) <= 1e-6;
+      detReadout.className = zero ? 'zero' : 'nonzero';
+      detReadout.textContent = `det(B) = (${fmt(a.x)})(${fmt(b.y)}) − (${fmt(a.y)})(${fmt(b.x)}) = ${fmt(det)} · ${zero ? 'dependen, tidak membentang ℝ²' : 'bebas linear, membentang ℝ²'}`;
+    }
     const readout = document.getElementById('preview-readout');
     function refreshPreview() {
       const a = inventory.find(item => String(item.id) === basisFirst.value);
       const b = inventory.find(item => String(item.id) === basisSecond.value);
       // A and B share the marked line in this level's inventory.
       const dependent = a && b && (a.id === b.id || [a.label, b.label].every(label => label === 'A' || label === 'B'));
+      showDeterminant(a, b);
       drawVectorPreview(plot, readout, a, b, basisC1.valueAsNumber, basisC2.valueAsNumber, dependent);
       return dependent;
     }
     basisC1.addEventListener('input', refreshPreview);
     basisC2.addEventListener('input', refreshPreview);
+
+    const attempts = [];
+    const attemptLog = document.getElementById('attempt-log');
+    const attemptEmpty = document.getElementById('attempt-log-empty');
+    function renderAttempts() {
+      attemptLog.replaceChildren();
+      attemptEmpty.hidden = attempts.length > 0;
+      for (const attempt of [...attempts].reverse().slice(0, 8)) {
+        const item = document.createElement('li');
+        item.className = attempt.ok ? 'ok' : 'fail';
+        item.textContent = `${attempt.first} + ${attempt.second} · c₁ = ${attempt.c1}, c₂ = ${attempt.c2} · ${attempt.ok ? 'benar' : 'salah'}`;
+        attemptLog.append(item);
+      }
+    }
+    renderAttempts();
 
     function checkBasis() {
       const dependent = refreshPreview();
@@ -258,11 +332,89 @@
       if (solveBtn.disabled) return;
       const c1 = basisC1.valueAsNumber;
       const c2 = basisC2.valueAsNumber;
-      if (engine.try_open_bridge(Number(basisFirst.value), Number(basisSecond.value), c1, c2)) {
+      const a = inventory.find(item => String(item.id) === basisFirst.value);
+      const b = inventory.find(item => String(item.id) === basisSecond.value);
+      const key = `${a.label}|${b.label}|${c1}|${c2}`;
+      if (attempts.some(attempt => attempt.key === key && !attempt.ok)) {
+        basisFeedback.textContent = 'Kombinasi ini sudah pernah dicoba dan salah. Lihat riwayat di bawah, lalu coba angka lain.';
+        return;
+      }
+      const ok = engine.try_open_bridge(Number(basisFirst.value), Number(basisSecond.value), c1, c2);
+      attempts.push({ key, first: a.label, second: b.label, c1, c2, ok });
+      renderAttempts();
+      if (ok) {
         bridgeDialog.close();
         return;
       }
       basisFeedback.textContent = 'Koordinat belum tepat. Hitung kembali c₁b₁ + c₂b₂ untuk target (4, 2).';
+    });
+
+    function cameraOrigin() {
+      const camX = Math.min(Math.max(Math.trunc(engine.get_pos_x()) + 8 - 120, 0), WORLD.width - 240);
+      const camY = Math.min(Math.max(Math.trunc(engine.get_pos_y()) + 8 - 80, 0), WORLD.height - 160);
+      return [camX, camY];
+    }
+    function portalUnlocked(portal) {
+      return !portal.needsBridge || engine.bridge_open();
+    }
+    function nearPortal(portal) {
+      const cx = engine.get_pos_x() + 8;
+      const cy = engine.get_pos_y() + 8;
+      return cx >= portal.x - 12 && cx <= portal.x + portal.w + 12
+        && cy >= portal.y - 8 && cy <= portal.y + portal.h + 8;
+    }
+    const GLYPHS = {
+      L: ['X..', 'X..', 'X..', 'X..', 'XXX'],
+      '1': ['.X.', 'XX.', '.X.', '.X.', 'XXX'],
+      '3': ['XXX', '..X', '.XX', '..X', 'XXX'],
+    };
+    function drawPixelText(ctx, text, x, y, scale) {
+      ctx.fillStyle = '#1a1b26';
+      [...text].forEach((char, index) => {
+        const rows = GLYPHS[char];
+        if (!rows) return;
+        rows.forEach((row, ry) => {
+          [...row].forEach((cell, rx) => {
+            if (cell === 'X') ctx.fillRect(x + (index * 4 + rx) * scale, y + ry * scale, scale, scale);
+          });
+        });
+      });
+    }
+    function drawPortals(ctx) {
+      const [camX, camY] = cameraOrigin();
+      for (const portal of PORTALS) {
+        const x = portal.x - camX;
+        const y = portal.y - camY;
+        if (x + portal.w < 0 || x > 240 || y + portal.h < 0 || y > 160) continue;
+        const open = portalUnlocked(portal);
+        ctx.fillStyle = open ? '#bb9af7' : '#565f89';
+        ctx.fillRect(x, y, portal.w, portal.h);
+        ctx.strokeStyle = open ? '#e0d4ff' : '#9aa5ce';
+        ctx.strokeRect(x + 0.5, y + 0.5, portal.w - 1, portal.h - 1);
+        const scale = 1;
+        const textWidth = (portal.label.length * 4 - 1) * scale;
+        drawPixelText(ctx, portal.label, x + Math.floor((portal.w - textWidth) / 2), y + Math.floor((portal.h - 5 * scale) / 2), scale);
+      }
+    }
+    function floorUrl(portal) {
+      return `${location.protocol}//${location.hostname}:${portal.port}/?user=${encodeURIComponent(currentUser)}&from=${CURRENT_FLOOR}`;
+    }
+    async function usePortal(portal) {
+      if (!engine || leaving || !portalUnlocked(portal)) return;
+      leaving = true;
+      mask = 0;
+      const saved = await saveProgress();
+      if (!engine || (!saved && !confirm(`Progres belum tersimpan. Tetap pindah ke ${portal.title}?`))) {
+        leaving = false;
+        return;
+      }
+      location.href = floorUrl(portal);
+    }
+    portalBtn.addEventListener('click', () => {
+      if (activePortal) usePortal(activePortal);
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyE' && !e.repeat && engine && !bridgeDialog.open && activePortal) usePortal(activePortal);
     });
 
     loginForm.addEventListener('submit', async (e) => {
@@ -309,6 +461,7 @@
         inventoryMask = -1;
         refreshInventory();
         const userId = data.user_id;
+        currentUser = unameInput.value.trim();
         upassInput.value = '';
         saveMsgEl.textContent = '';
 
@@ -328,6 +481,20 @@
             }
             refreshInventory();
             bridgeBtn.hidden = engine.bridge_open() || !engine.near_bridge();
+            activePortal = PORTALS.find(nearPortal) || null;
+            if (activePortal) {
+              const open = portalUnlocked(activePortal);
+              portalBtn.hidden = false;
+              portalBtn.disabled = !open || leaving;
+              portalBtn.textContent = open
+                ? `Pindah ke ${activePortal.title} (E)`
+                : `${activePortal.title} terkunci · buka jembatan dulu`;
+            } else {
+              portalBtn.hidden = true;
+            }
+            portalStatusEl.textContent = engine.bridge_open()
+              ? 'Portal Lantai 3 (tepi timur): AKTIF. Seberangi jembatan lalu masuk ke kotak ungu L3.'
+              : 'Portal Lantai 3 (tepi timur): TERKUNCI. Buka jembatan dulu.';
             const showSign = engine.near_signpost();
             if (showSign) {
               const hint = engine.bridge_open()
@@ -338,6 +505,7 @@
             signHint.hidden = !showSign;
             const px = new Uint8ClampedArray(wasm.memory.buffer, engine.get_buffer_ptr(), 240 * 160 * 4);
             ctx.putImageData(new ImageData(px, 240, 160), 0, 0);
+            drawPortals(ctx);
             const posText = `(${engine.get_pos_x().toFixed(1)}, ${engine.get_pos_y().toFixed(1)})`;
             statusEl.textContent = `Lantai 2 · Jembatan Vektor | Posisi: ${posText}`;
             hudEl.textContent = engine.bridge_open()
@@ -361,8 +529,8 @@
       }
     });
 
-    saveBtn.addEventListener('click', async () => {
-      if (!engine || saveBtn.disabled) return;
+    async function saveProgress() {
+      if (!engine || saveBtn.disabled) return false;
       saveBtn.disabled = true;
       saveMsgEl.textContent = 'Menyimpan...';
       try {
@@ -383,6 +551,7 @@
           mask = 0;
           bridgeDialog.close();
           bridgeBtn.hidden = true;
+          portalBtn.hidden = true;
           spriteBtn.hidden = true;
           signHint.hidden = true;
           inventoryEl.textContent = '';
@@ -391,13 +560,13 @@
           saveMsgEl.textContent = '';
           loginErr.textContent = 'Sesi berakhir. Silakan login kembali.';
           upassInput.focus();
-          return;
+          return false;
         }
         if (!resp.ok) {
           const data = await resp.json().catch(() => ({}));
           saveMsgEl.style.color = '#f7768e';
           saveMsgEl.textContent = data.error || 'Gagal menyimpan progres.';
-          return;
+          return false;
         }
         saveMsgEl.style.color = '#9ece6a';
         saveMsgEl.textContent = 'Progres tersimpan di game.db.';
@@ -406,14 +575,17 @@
             saveMsgEl.textContent = '';
           }
         }, 2500);
+        return true;
       } catch (err) {
         saveMsgEl.style.color = '#f7768e';
         saveMsgEl.textContent = 'Gagal terhubung ke server.';
         console.error(err);
+        return false;
       } finally {
         saveBtn.disabled = !engine;
       }
-    });
+    }
+    saveBtn.addEventListener('click', saveProgress);
   </script>
 </body>
 </html>
