@@ -13,7 +13,9 @@
     #btn-save { padding: 6px 10px; border-radius: 4px; border: none; background: #7aa2f7; color: #1a1b26; font-weight: bold; cursor: pointer; }
     #btn-save:disabled { opacity: 0.5; cursor: not-allowed; }
     .screen { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 8px; min-height: 0; }
-    canvas { width: 100%; max-width: 720px; max-height: 100%; aspect-ratio: 3/2; image-rendering: pixelated; border: 4px solid #414868; border-radius: 8px; background: #11131c; }
+    .stage { position: relative; width: 100%; max-width: 720px; max-height: 100%; aspect-ratio: 3/2; }
+    canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; border: 4px solid #414868; border-radius: 8px; background: #11131c; }
+    #portal-prompt { position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); padding: 4px 10px; border-radius: 4px; background: rgba(17, 19, 28, 0.85); color: #e0af68; font-size: 12px; white-space: nowrap; pointer-events: none; display: none; }
     .controls { display: none; height: 34dvh; padding: 12px 24px; justify-content: space-between; align-items: center; background: #24283b; }
     @media (pointer: coarse) { .controls { display: flex; } }
     .dpad { display: grid; grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(3, 48px); gap: 4px; }
@@ -48,7 +50,10 @@
     </div>
   </div>
   <div class="screen">
-    <canvas id="gba" width="240" height="160"></canvas>
+    <div class="stage">
+      <canvas id="gba" width="240" height="160"></canvas>
+      <div id="portal-prompt">Tekan E untuk masuk ke Menara Lantai 2</div>
+    </div>
     <p id="hud" style="font-size:12px;color:#a9b1d6;text-align:center;">Login untuk mulai bermain.</p>
   </div>
   <div class="controls">
@@ -85,6 +90,7 @@
     const PORTAL_RADIUS = 24;               // jarak interaksi (piksel)
     const LEVEL2_PORT = 3002;               // port server starter2 (lihat run_all.ps1)
     const portalBtn = document.getElementById('btn-portal');
+    const promptEl = document.getElementById('portal-prompt');
     let nearPortal = false;
     let entering = false;
     let currentUser = '';
@@ -120,20 +126,6 @@
       ctx.ellipse(PORTAL.x, PORTAL.y, 4 + pulse, 7, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
-
-      if (near) {
-        const msg = 'Tekan E untuk masuk ke Menara Lantai 2';
-        ctx.save();
-        ctx.font = '7px monospace';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        const w = ctx.measureText(msg).width + 8;
-        ctx.fillStyle = 'rgba(17, 19, 28, 0.85)';
-        ctx.fillRect(120 - w / 2, 143, w, 12);
-        ctx.fillStyle = '#e0af68';
-        ctx.fillText(msg, 120, 149);
-        ctx.restore();
-      }
     }
 
     async function enterPortal() {
@@ -260,6 +252,7 @@
             nearPortal = portalDist <= PORTAL_RADIUS;
             drawPortal(ctx, performance.now(), nearPortal);
             portalBtn.classList.toggle('ready', nearPortal);
+            promptEl.style.display = (nearPortal && !entering) ? 'block' : 'none';
             const posText = `(${engine.get_pos_x().toFixed(1)}, ${engine.get_pos_y().toFixed(1)})`;
             const spotted = engine.is_spotted();
             if (spotted && !wasSpotted) spottedCount++;
