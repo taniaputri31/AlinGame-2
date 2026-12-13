@@ -24,6 +24,9 @@
     #login-form input, #login-form button { width: 240px; padding: 9px; border-radius: 4px; border: none; font-family: monospace; }
     #login-error { color: #f7768e; font-size: 12px; max-width: 280px; text-align: center; min-height: 16px; }
     #save-msg { color: #9ece6a; font-size: 12px; }
+    #hud { white-space: pre-line; line-height: 1.5; }
+    .btn-act { width: 64px; height: 64px; border-radius: 50%; font-weight: bold; font-size: 22px; opacity: 0.5; }
+    .btn-act.ready { opacity: 1; background: #bb9af7; color: #1a1b26; }
   </style>
 </head>
 <body>
@@ -54,6 +57,7 @@
       <button class="btn" data-bit="4" type="button">◀</button><div></div><button class="btn" data-bit="8" type="button">▶</button>
       <div></div><button class="btn" data-bit="2" type="button">▼</button><div></div>
     </div>
+    <button class="btn btn-act" id="btn-portal" type="button">E</button>
   </div>
 
   <script type="module">
@@ -67,6 +71,82 @@
     const saveBtn = document.getElementById('btn-save');
     const unameInput = document.getElementById('uname');
     const upassInput = document.getElementById('upass');
+    // Oper sesi antar level: ?user=<username> mengisi otomatis kolom nama pengguna.
+    // Hanya username yang dibawa lewat URL; kata sandi tetap diketik sendiri.
+    const userFromUrl = new URLSearchParams(location.search).get('user');
+    if (userFromUrl) {
+      unameInput.value = userFromUrl.trim();
+      upassInput.focus();
+    }
+
+    // ===== Portal ke Menara Lantai 2 =====
+    // Portal berada di petak rumput kanan-bawah (kolom 13, baris 8 -> piksel 208..224, 128..144).
+    const PORTAL = { x: 216, y: 136 };      // pusat portal (piksel, koordinat canvas 240x160)
+    const PORTAL_RADIUS = 24;               // jarak interaksi (piksel)
+    const LEVEL2_PORT = 3002;               // port server starter2 (lihat run_all.ps1)
+    const portalBtn = document.getElementById('btn-portal');
+    let nearPortal = false;
+    let entering = false;
+    let currentUser = '';
+
+    function level2Url() {
+      const url = new URL(`${location.protocol}//${location.hostname}:${LEVEL2_PORT}/`);
+      url.searchParams.set('user', currentUser);
+      return url.toString();
+    }
+
+    // Gambar portal di atas framebuffer WASM: cahaya berdenyut dengan warna berputar (hue).
+    function drawPortal(ctx, t, near) {
+      const pulse = 0.5 + 0.5 * Math.sin(t / 300);
+      const hue = (t / 20) % 360;
+      const r = 18 + 4 * pulse;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter'; // menambah cahaya, sprite pemain tetap terlihat
+      const glow = ctx.createRadialGradient(PORTAL.x, PORTAL.y, 2, PORTAL.x, PORTAL.y, r);
+      glow.addColorStop(0, `hsla(${hue}, 100%, 80%, 0.9)`);
+      glow.addColorStop(0.5, `hsla(${(hue + 60) % 360}, 100%, 60%, 0.5)`);
+      glow.addColorStop(1, `hsla(${(hue + 120) % 360}, 100%, 50%, 0)`);
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(PORTAL.x, PORTAL.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = `hsl(${(hue + 180) % 360}, 100%, 75%)`;
+      ctx.beginPath();
+      ctx.ellipse(PORTAL.x, PORTAL.y, 8 + 2 * pulse, 12, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = `hsl(${hue}, 100%, 85%)`;
+      ctx.beginPath();
+      ctx.ellipse(PORTAL.x, PORTAL.y, 4 + pulse, 7, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      if (near) {
+        const msg = 'Tekan E untuk masuk ke Menara Lantai 2';
+        ctx.save();
+        ctx.font = '7px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const w = ctx.measureText(msg).width + 8;
+        ctx.fillStyle = 'rgba(17, 19, 28, 0.85)';
+        ctx.fillRect(120 - w / 2, 143, w, 12);
+        ctx.fillStyle = '#e0af68';
+        ctx.fillText(msg, 120, 149);
+        ctx.restore();
+      }
+    }
+
+    async function enterPortal() {
+      if (!engine || !nearPortal || entering) return;
+      entering = true;
+      mask = 0;
+      const ok = await saveProgress();   // simpan posisi dulu; batal pindah jika gagal
+      if (ok) {
+        location.href = level2Url();
+      } else {
+        entering = false;
+      }
+    }
 
     let engine = null;
     let animId = null;
@@ -83,6 +163,11 @@
 
     window.addEventListener('keydown', (e) => {
       if (!engine) return;
+      if (e.code === 'KeyE' && !e.repeat) {     
+        e.preventDefault();
+        enterPortal();
+        return;
+      }          
       if (keys[e.code]) {
         e.preventDefault();
         mask |= keys[e.code];
@@ -107,6 +192,11 @@
       btn.addEventListener('pointerup', release);
       btn.addEventListener('pointercancel', release);
       btn.addEventListener('pointerleave', release);
+    });
+
+    portalBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      enterPortal();
     });
 
     loginForm.addEventListener('submit', async (e) => {
@@ -142,6 +232,8 @@
         const wasm = await wasmMod.default();
         engine = new wasmMod.GameEngine(data.pos_x, data.pos_y);
         const userId = data.user_id;
+        currentUser = unameInput.value.trim();   
+        entering = false;                        
         spottedCount = data.spotted_count || 0;
         wasSpotted = false;
         upassInput.value = '';
@@ -159,15 +251,33 @@
             engine.update();
             const px = new Uint8ClampedArray(wasm.memory.buffer, engine.get_buffer_ptr(), 240 * 160 * 4);
             ctx.putImageData(new ImageData(px, 240, 160), 0, 0);
+            const pcx = engine.get_pos_x() + 8;   // pusat pemain (sprite 16x16)
+            const pcy = engine.get_pos_y() + 8;
+            // Vektor dari pemain ke portal: d = p_portal - p_pemain, jarak = ||d|| (norma Euclidean, Bab 3.2)
+            const dx = PORTAL.x - pcx;
+            const dy = PORTAL.y - pcy;
+            const portalDist = Math.hypot(dx, dy);
+            nearPortal = portalDist <= PORTAL_RADIUS;
+            drawPortal(ctx, performance.now(), nearPortal);
+            portalBtn.classList.toggle('ready', nearPortal);
             const posText = `(${engine.get_pos_x().toFixed(1)}, ${engine.get_pos_y().toFixed(1)})`;
             const spotted = engine.is_spotted();
             if (spotted && !wasSpotted) spottedCount++;
             wasSpotted = spotted;
             statusEl.textContent = `ID pengguna: ${userId} | Posisi: ${posText} | Terdeteksi: ${spottedCount}x`;
-            hudEl.style.color = spotted ? '#f7768e' : '#a9b1d6';
-            hudEl.textContent = spotted
-              ? '⚠️ TERDETEKSI OLEH TRAINER! (Bab 3.2, hasil kali titik)'
-              : 'Gerak: WASD atau tombol panah | Lantai es: inersia | Dinding: proyeksi (Bab 3.3)';
+            const portalLine = nearPortal
+              ? `🌀 Tekan E untuk masuk ke Menara Lantai 2 | ‖p_portal − p_pemain‖ = ${portalDist.toFixed(1)} px`
+              : `🌀 Portal Lantai 2: ‖p_portal − p_pemain‖ = ‖(${dx.toFixed(1)}, ${dy.toFixed(1)})‖ = ${portalDist.toFixed(1)} px`;
+            if (entering) {
+              hudEl.style.color = '#bb9af7';
+              hudEl.textContent = 'Menyimpan progres lalu masuk ke Menara Lantai 2...';
+            } else {
+              hudEl.style.color = spotted ? '#f7768e' : (nearPortal ? '#bb9af7' : '#a9b1d6');
+              hudEl.textContent = (spotted
+                ? '⚠️ TERDETEKSI OLEH TRAINER! (Bab 3.2, hasil kali titik)'
+                : 'Gerak: WASD atau tombol panah | Lantai es: inersia | Dinding: proyeksi (Bab 3.3)')
+                + '\n' + portalLine;
+            }
             animId = requestAnimationFrame(loop);
           } catch (err) {
             hudEl.style.color = '#f7768e';
@@ -186,8 +296,9 @@
       }
     });
 
-    saveBtn.addEventListener('click', async () => {
-      if (!engine || saveBtn.disabled) return;
+    async function saveProgress() {
+      if (!engine || saveBtn.disabled) return false;
+      let ok = false;
       saveBtn.disabled = true;
       saveMsgEl.textContent = 'Menyimpan...';
       try {
@@ -210,16 +321,17 @@
           saveMsgEl.textContent = '';
           loginErr.textContent = 'Sesi berakhir. Silakan login kembali.';
           upassInput.focus();
-          return;
+          return false;
         }
         if (!resp.ok) {
           const data = await resp.json().catch(() => ({}));
           saveMsgEl.style.color = '#f7768e';
           saveMsgEl.textContent = data.error || 'Gagal menyimpan progres.';
-          return;
+          return false;
         }
         saveMsgEl.style.color = '#9ece6a';
         saveMsgEl.textContent = 'Progres tersimpan di game.db.';
+        ok = true;  
         setTimeout(() => {
           if (saveMsgEl.textContent === 'Progres tersimpan di game.db.') {
             saveMsgEl.textContent = '';
@@ -232,7 +344,10 @@
       } finally {
         saveBtn.disabled = !engine;
       }
-    });
+      return ok;
+    }
+
+    saveBtn.addEventListener('click', saveProgress);
   </script>
 </body>
 </html>

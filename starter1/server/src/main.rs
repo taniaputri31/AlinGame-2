@@ -22,8 +22,9 @@ use std::{
 use tokio::sync::Semaphore;
 use tower_http::services::ServeDir;
 
-const SESSION_COOKIE: &str = "vector_valley_session";
+const SESSION_COOKIE: &str = "vector_valley_session_starter1";
 const SESSION_TTL: Duration = Duration::from_secs(8 * 60 * 60);
+const DEFAULT_PORT: u16 = 3001;
 
 type ApiError = (StatusCode, Json<ErrRes>);
 
@@ -168,10 +169,18 @@ async fn main() {
         .nest_service("/", ServeDir::new(&public_dir))
         .with_state(state);
 
-    let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await.unwrap();
+    let port = std::env::var("VECTOR_VALLEY_PORT").map_or(DEFAULT_PORT, |value| {
+        value
+            .parse::<u16>()
+            .expect("VECTOR_VALLEY_PORT harus berupa nomor port")
+    });
+    let listener = tokio::net::TcpListener::bind(("0.0.0.0", port))
+        .await
+        .expect("Gagal membuka port");
+    let port = listener.local_addr().unwrap().port();
     println!("Database SQLite: {}", db_path.display());
     println!("Folder statis: {}", public_dir.display());
-    println!("Server berjalan di http://localhost:3000");
+    println!("Server berjalan di http://localhost:{port}");
     axum::serve(listener, app).await.unwrap();
 }
 
