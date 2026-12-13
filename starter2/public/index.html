@@ -52,6 +52,11 @@
     #basis-plot { display: block; width: 100%; height: clamp(110px, 23dvh, 196px); background: #171925; }
     #basis-preview figcaption { margin-top: 5px; line-height: 1.5; }
     #bridge-dialog .cancel { background: #414868; color: #fff; }
+    #attempt-log-box { margin-top: 14px; padding-top: 8px; border-top: 1px solid #414868; font-size: 12px; }
+    #attempt-log-box h3 { margin: 0 0 6px; font-size: 13px; }
+    #attempt-log { margin: 0; padding-left: 18px; max-height: 120px; overflow-y: auto; }
+    #attempt-log li.ok { color: #9ece6a; }
+    #attempt-log li.fail { color: #f7768e; }
   </style>
 </head>
 <body>
@@ -116,6 +121,11 @@
         <button id="btn-bridge-cancel" type="button" class="cancel">Kembali</button>
       </p>
     </form>
+  <section id="attempt-log-box" aria-labelledby="attempt-log-title">
+      <h3 id="attempt-log-title">Riwayat percobaan</h3>
+      <p id="attempt-log-empty">Belum ada percobaan.</p>
+      <ul id="attempt-log"></ul>
+    </section>
   </dialog>
 
   <script type="module">
@@ -267,6 +277,21 @@
     basisC1.addEventListener('input', refreshPreview);
     basisC2.addEventListener('input', refreshPreview);
 
+    const attempts = [];
+    const attemptLog = document.getElementById('attempt-log');
+    const attemptEmpty = document.getElementById('attempt-log-empty');
+    function renderAttempts() {
+      attemptLog.replaceChildren();
+      attemptEmpty.hidden = attempts.length > 0;
+      for (const attempt of [...attempts].reverse().slice(0, 8)) {
+        const item = document.createElement('li');
+        item.className = attempt.ok ? 'ok' : 'fail';
+        item.textContent = `${attempt.first} + ${attempt.second} · c₁ = ${attempt.c1}, c₂ = ${attempt.c2} · ${attempt.ok ? 'benar' : 'salah'}`;
+        attemptLog.append(item);
+      }
+    }
+    renderAttempts();
+
     function checkBasis() {
       const dependent = refreshPreview();
       solveBtn.disabled = true;
@@ -307,7 +332,17 @@
       if (solveBtn.disabled) return;
       const c1 = basisC1.valueAsNumber;
       const c2 = basisC2.valueAsNumber;
-      if (engine.try_open_bridge(Number(basisFirst.value), Number(basisSecond.value), c1, c2)) {
+      const a = inventory.find(item => String(item.id) === basisFirst.value);
+      const b = inventory.find(item => String(item.id) === basisSecond.value);
+      const key = `${a.label}|${b.label}|${c1}|${c2}`;
+      if (attempts.some(attempt => attempt.key === key && !attempt.ok)) {
+        basisFeedback.textContent = 'Kombinasi ini sudah pernah dicoba dan salah. Lihat riwayat di bawah, lalu coba angka lain.';
+        return;
+      }
+      const ok = engine.try_open_bridge(Number(basisFirst.value), Number(basisSecond.value), c1, c2);
+      attempts.push({ key, first: a.label, second: b.label, c1, c2, ok });
+      renderAttempts();
+      if (ok) {
         bridgeDialog.close();
         return;
       }
