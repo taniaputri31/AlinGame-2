@@ -45,6 +45,9 @@
     .basis-fields label { display: grid; gap: 4px; min-width: 0; }
     .basis-fields input, .basis-fields select { width: 100%; padding: 8px; font-size: 16px; }
     #basis-feedback { min-height: 2.6em; color: #e0af68; }
+    #det-readout { margin: 8px 0; padding: 8px; border-left: 4px solid #565f89; border-radius: 4px; background: #171925; font-size: 13px; line-height: 1.5; }
+    #det-readout.zero { color: #f7768e; border-left-color: #f7768e; }
+    #det-readout.nonzero { color: #9ece6a; border-left-color: #9ece6a; }
     #basis-preview { margin: 12px 0; }
     #basis-plot { display: block; width: 100%; height: clamp(110px, 23dvh, 196px); background: #171925; }
     #basis-preview figcaption { margin-top: 5px; line-height: 1.5; }
@@ -99,6 +102,7 @@
         <label>Kolom kedua<select id="basis-second" required></select></label>
       </div>
       <p id="basis-feedback" aria-live="polite"></p>
+      <p id="det-readout" aria-live="polite"></p>
       <div class="basis-fields">
         <label>c₁<input id="basis-c1" type="number" step="any" required /></label>
         <label>c₂<input id="basis-c2" type="number" step="any" required /></label>
@@ -153,6 +157,7 @@
     const basisC1 = document.getElementById('basis-c1');
     const basisC2 = document.getElementById('basis-c2');
     const basisFeedback = document.getElementById('basis-feedback');
+    const detReadout = document.getElementById('det-readout');
     const solveBtn = document.getElementById('btn-bridge-solve');
     const portalStatusEl = document.getElementById('portal-status');
     const portalBtn = document.getElementById('btn-portal');
@@ -237,12 +242,25 @@
     }
 
     const plot = document.getElementById('basis-plot');
+    const fmt = (n) => String(Number(n.toFixed(4)));
+    function showDeterminant(a, b) {
+      detReadout.className = '';
+      if (!a || !b) {
+        detReadout.textContent = 'det(B) = ? · pilih dua vektor untuk melihat determinannya.';
+        return;
+      }
+      const det = a.x * b.y - a.y * b.x;
+      const zero = Math.abs(det) <= 1e-6;
+      detReadout.className = zero ? 'zero' : 'nonzero';
+      detReadout.textContent = `det(B) = (${fmt(a.x)})(${fmt(b.y)}) − (${fmt(a.y)})(${fmt(b.x)}) = ${fmt(det)} · ${zero ? 'dependen, tidak membentang ℝ²' : 'bebas linear, membentang ℝ²'}`;
+    }
     const readout = document.getElementById('preview-readout');
     function refreshPreview() {
       const a = inventory.find(item => String(item.id) === basisFirst.value);
       const b = inventory.find(item => String(item.id) === basisSecond.value);
       // A and B share the marked line in this level's inventory.
       const dependent = a && b && (a.id === b.id || [a.label, b.label].every(label => label === 'A' || label === 'B'));
+      showDeterminant(a, b);
       drawVectorPreview(plot, readout, a, b, basisC1.valueAsNumber, basisC2.valueAsNumber, dependent);
       return dependent;
     }
