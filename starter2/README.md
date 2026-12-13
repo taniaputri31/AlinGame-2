@@ -23,7 +23,7 @@ cd ../server
 cargo run --locked
 ```
 
-Buka `http://localhost:3000`. Gunakan contoh akun uji berikut.
+Buka `http://localhost:3002`. Gunakan contoh akun uji berikut.
 
 - Nama pengguna `uji-sprint02`
 - Kata sandi `Vector-Uji-02!`

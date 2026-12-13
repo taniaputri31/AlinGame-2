@@ -27,6 +27,7 @@ const BRIDGE_BUILT_TICK: i32 = (PLANK_COUNT - 1) * PLANK_INTERVAL + PLANK_DROP_T
 const BRIDGE_PLAQUE: &[u8; 72 * 18 * 4] = include_bytes!("../../assets/sprites/bridge-plaque.rgba");
 const ADVENTURER: &[u8; 16 * 16 * 4] = include_bytes!("../../assets/sprites/adventurer.rgba");
 const MOSS_MONSTER: &[u8; 16 * 16 * 4] = include_bytes!("../../assets/sprites/moss-monster.rgba");
+const SNOW_JACKET: &[u8; 16 * 16 * 4] = include_bytes!("../../assets/sprites/snow-jacket.rgba");
 const SIGNPOST: &[u8; 64 * 33 * 4] = include_bytes!("../../assets/sprites/signpost.rgba");
 const SIGNPOST_POS: (i32, i32) = (112, 75);
 const BRIDGE_LANDING_X: f32 = (RIVER_COLUMN as f32 - 1.0) * 16.0;
@@ -92,7 +93,7 @@ impl GameEngine {
             buffer: vec![0; WIDTH * HEIGHT * 4],
             player_pos,
             player_vel: Vec2::new(0.0, 0.0),
-            sprites_enabled: false,
+            sprites_enabled: true,
             input_mask: 0,
             inventory_mask: 0,
             bridge_open,
@@ -319,14 +320,15 @@ impl GameEngine {
         }
     }
 
-    fn draw_bridge(&mut self, camera_x: i32, camera_y: i32) {
+        fn draw_bridge(&mut self, camera_x: i32, camera_y: i32) {
         let left = RIVER_COLUMN as i32 * 16 - camera_x;
         let top = BRIDGE_ROW as i32 * 16 - camera_y;
         let height = BRIDGE_WIDTH as i32 * 16;
-        // The bank posts mark the crossing even before any boards are laid.
+        // Tiang tepi sungai berlapis es dan salju.
         for x in [left - 3, left + PLANK_COUNT * PLANK_WIDTH] {
             for y in [top, top + height - 4] {
-                self.draw_rect(x, y, 3, 4, [102, 64, 47, 255]);
+                self.draw_rect(x, y, 3, 4, [95, 135, 185, 255]);
+                self.draw_rect(x, y, 3, 2, [240, 250, 255, 255]);
             }
         }
         if !self.bridge_open {
@@ -339,33 +341,74 @@ impl GameEngine {
             }
             let x = left + plank * PLANK_WIDTH;
             let y = top - (PLANK_DROP_TICKS - age).max(0);
-            self.draw_rect(x, y, PLANK_WIDTH, height, [110, 71, 46, 255]);
-            self.draw_rect(x, y, PLANK_WIDTH - 1, height - 1, [199, 150, 84, 255]);
-            self.draw_rect(x, y, PLANK_WIDTH - 1, 1, [232, 188, 117, 255]);
+            self.draw_rect(x, y, PLANK_WIDTH, height, [112, 168, 222, 255]);
+            self.draw_rect(x, y, PLANK_WIDTH - 1, height - 1, [195, 234, 255, 255]);
+            self.draw_rect(x, y, PLANK_WIDTH - 1, 2, [248, 254, 255, 255]);
+            self.draw_rect(x, y + height - 3, PLANK_WIDTH - 1, 2, [238, 250, 255, 255]);
             for nail_y in [y + 3, y + height - 4] {
-                self.draw_rect(x + 2, nail_y, 1, 1, [81, 61, 53, 255]);
+                self.draw_rect(x + 2, nail_y, 1, 1, [86, 140, 195, 255]);
             }
         }
     }
 
-    fn render(&mut self) {
+    fn draw_snow_tile(&mut self, tx: usize, ty: usize, px: i32, py: i32) {
+        match self.map_tile(tx, ty) {
+            1 => {
+                self.draw_rect(px, py, 16, 16, [64, 96, 144, 255]);
+                self.draw_rect(px, py, 16, 5, [236, 247, 255, 255]);
+                self.draw_rect(px + 2, py + 5, 5, 2, [195, 224, 248, 255]);
+                self.draw_rect(px + 9, py + 5, 5, 1, [195, 224, 248, 255]);
+                self.draw_rect(px, py + 14, 16, 2, [44, 68, 106, 255]);
+                self.draw_rect(px + 4, py + 10, 1, 1, [96, 134, 184, 255]);
+                self.draw_rect(px + 11, py + 8, 1, 1, [96, 134, 184, 255]);
+            }
+            2 => {
+                self.draw_rect(px, py, 16, 16, [162, 226, 255, 255]);
+                self.draw_rect(px, py, 16, 1, [210, 244, 255, 255]);
+                for i in 0..5 {
+                    self.draw_rect(px + 2 + i, py + 5 - i, 1, 1, [240, 253, 255, 255]);
+                    self.draw_rect(px + 8 + i, py + 12 - i, 1, 1, [225, 250, 255, 255]);
+                }
+            }
+            3 | 4 => {
+                self.draw_rect(px, py, 16, 16, [54, 142, 208, 255]);
+                if (tx + ty) % 2 == 0 {
+                    self.draw_rect(px + 3, py + 4, 7, 1, [125, 202, 248, 255]);
+                    self.draw_rect(px + 10, py + 10, 4, 2, [212, 242, 255, 255]);
+                } else {
+                    self.draw_rect(px + 5, py + 11, 8, 1, [125, 202, 248, 255]);
+                    self.draw_rect(px + 2, py + 3, 3, 2, [212, 242, 255, 255]);
+                }
+            }
+            _ => {
+                let base = if (tx + ty) % 2 == 0 {
+                    [236, 246, 255, 255]
+                } else {
+                    [227, 240, 253, 255]
+                };
+                self.draw_rect(px, py, 16, 16, base);
+                if (tx * 7 + ty * 3) % 3 == 0 {
+                    self.draw_rect(px + 4, py + 5, 1, 1, [255, 255, 255, 255]);
+                    self.draw_rect(px + 11, py + 12, 1, 1, [188, 215, 240, 255]);
+                } else if (tx * 5 + ty * 11) % 4 == 0 {
+                    self.draw_rect(px + 9, py + 4, 1, 1, [255, 255, 255, 255]);
+                    self.draw_rect(px + 3, py + 10, 1, 1, [188, 215, 240, 255]);
+                }
+            }
+        }
+    }
+
+        fn render(&mut self) {
         let (camera_x, camera_y) = self.camera();
         let left = camera_x as usize / 16;
         let top = camera_y as usize / 16;
         for ty in top..(camera_y as usize + HEIGHT).div_ceil(16) {
             for tx in left..(camera_x as usize + WIDTH).div_ceil(16) {
-                let c = match self.map_tile(tx, ty) {
-                    1 => [45, 90, 55, 255],
-                    2 => [165, 225, 250, 255],
-                    3 | 4 => [42, 128, 185, 255],
-                    _ => [130, 200, 100, 255],
-                };
-                self.draw_rect(
+                self.draw_snow_tile(
+                    tx,
+                    ty,
                     tx as i32 * 16 - camera_x,
                     ty as i32 * 16 - camera_y,
-                    16,
-                    16,
-                    c,
                 );
             }
         }
@@ -373,10 +416,11 @@ impl GameEngine {
         let (x, y) = SIGNPOST_POS;
         self.draw_sprite(x - camera_x - 4, y - camera_y - 17, 72, BRIDGE_PLAQUE);
         self.draw_sprite(x - camera_x, y - camera_y, 64, SIGNPOST);
-        for (x, y) in MOSS_MONSTER_POSITIONS {
+        for (idx, (x, y)) in MOSS_MONSTER_POSITIONS.into_iter().enumerate() {
             let (x, y) = (x - camera_x, y - camera_y);
             if self.sprites_enabled {
-                self.draw_sprite(x, y, 16, MOSS_MONSTER);
+                let npc_sprite = if idx == 2 { SNOW_JACKET } else { MOSS_MONSTER };
+                self.draw_sprite(x, y, 16, npc_sprite);
             } else {
                 self.draw_rect(x + 2, y + 2, 12, 12, [66, 52, 96, 255]);
             }
@@ -384,8 +428,9 @@ impl GameEngine {
         for (id, &(x, y)) in PICKUP_POSITIONS.iter().enumerate() {
             if self.inventory_mask & (1 << id) == 0 {
                 let (x, y) = (x as i32 - camera_x, y as i32 - camera_y);
-                self.draw_rect(x + 4, y + 4, 8, 8, [94, 56, 137, 255]);
-                self.draw_rect(x + 6, y + 6, 4, 4, [248, 219, 128, 255]);
+                self.draw_rect(x + 3, y + 3, 9, 9, [82, 96, 165, 255]);
+                self.draw_rect(x + 4, y + 4, 7, 7, [248, 196, 58, 255]);
+                self.draw_rect(x + 6, y + 6, 3, 3, [255, 248, 184, 255]);
             }
         }
         let x = self.player_pos.x as i32 - camera_x;
