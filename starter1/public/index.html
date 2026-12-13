@@ -24,6 +24,7 @@
     #login-form input, #login-form button { width: 240px; padding: 9px; border-radius: 4px; border: none; font-family: monospace; }
     #login-error { color: #f7768e; font-size: 12px; max-width: 280px; text-align: center; min-height: 16px; }
     #save-msg { color: #9ece6a; font-size: 12px; }
+    #hud { white-space: pre-line; line-height: 1.5; }
     .btn-act { width: 64px; height: 64px; border-radius: 50%; font-weight: bold; font-size: 22px; opacity: 0.5; }
     .btn-act.ready { opacity: 1; background: #bb9af7; color: #1a1b26; }
   </style>
@@ -162,7 +163,7 @@
 
     window.addEventListener('keydown', (e) => {
       if (!engine) return;
-      if (e.code === 'KeyE' && !e.repeat) {      // <-- BARU
+      if (e.code === 'KeyE' && !e.repeat) {     
         e.preventDefault();
         enterPortal();
         return;
@@ -193,7 +194,7 @@
       btn.addEventListener('pointerleave', release);
     });
 
-      portalBtn.addEventListener('pointerdown', (e) => {
+    portalBtn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       enterPortal();
     });
@@ -252,7 +253,11 @@
             ctx.putImageData(new ImageData(px, 240, 160), 0, 0);
             const pcx = engine.get_pos_x() + 8;   // pusat pemain (sprite 16x16)
             const pcy = engine.get_pos_y() + 8;
-            nearPortal = Math.hypot(PORTAL.x - pcx, PORTAL.y - pcy) <= PORTAL_RADIUS;
+            // Vektor dari pemain ke portal: d = p_portal - p_pemain, jarak = ||d|| (norma Euclidean, Bab 3.2)
+            const dx = PORTAL.x - pcx;
+            const dy = PORTAL.y - pcy;
+            const portalDist = Math.hypot(dx, dy);
+            nearPortal = portalDist <= PORTAL_RADIUS;
             drawPortal(ctx, performance.now(), nearPortal);
             portalBtn.classList.toggle('ready', nearPortal);
             const posText = `(${engine.get_pos_x().toFixed(1)}, ${engine.get_pos_y().toFixed(1)})`;
@@ -260,10 +265,19 @@
             if (spotted && !wasSpotted) spottedCount++;
             wasSpotted = spotted;
             statusEl.textContent = `ID pengguna: ${userId} | Posisi: ${posText} | Terdeteksi: ${spottedCount}x`;
-            hudEl.style.color = spotted ? '#f7768e' : '#a9b1d6';
-            hudEl.textContent = spotted
-              ? '⚠️ TERDETEKSI OLEH TRAINER! (Bab 3.2, hasil kali titik)'
-              : 'Gerak: WASD atau tombol panah | Lantai es: inersia | Dinding: proyeksi (Bab 3.3)';
+            const portalLine = nearPortal
+              ? `🌀 Tekan E untuk masuk ke Menara Lantai 2 | ‖p_portal − p_pemain‖ = ${portalDist.toFixed(1)} px`
+              : `🌀 Portal Lantai 2: ‖p_portal − p_pemain‖ = ‖(${dx.toFixed(1)}, ${dy.toFixed(1)})‖ = ${portalDist.toFixed(1)} px`;
+            if (entering) {
+              hudEl.style.color = '#bb9af7';
+              hudEl.textContent = 'Menyimpan progres lalu masuk ke Menara Lantai 2...';
+            } else {
+              hudEl.style.color = spotted ? '#f7768e' : (nearPortal ? '#bb9af7' : '#a9b1d6');
+              hudEl.textContent = (spotted
+                ? '⚠️ TERDETEKSI OLEH TRAINER! (Bab 3.2, hasil kali titik)'
+                : 'Gerak: WASD atau tombol panah | Lantai es: inersia | Dinding: proyeksi (Bab 3.3)')
+                + '\n' + portalLine;
+            }
             animId = requestAnimationFrame(loop);
           } catch (err) {
             hudEl.style.color = '#f7768e';
@@ -327,7 +341,7 @@
         saveMsgEl.style.color = '#f7768e';
         saveMsgEl.textContent = 'Gagal terhubung ke server.';
         console.error(err);
-        } finally {
+      } finally {
         saveBtn.disabled = !engine;
       }
       return ok;
