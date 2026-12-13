@@ -26,7 +26,7 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
 .login-scene h1{line-height:1.08;margin:.4rem 0}.login-scene small{color:#c9e3d4}
 #login{display:grid;align-content:center;gap:.8rem;padding:clamp(1rem,4vw,2rem);margin:0;border:0;border-radius:0;background:transparent;min-width:0}
 #login h2{margin:0}#login label{display:grid;margin:0;min-width:0}#login input{width:100%;min-width:0}#login button{width:100%}#login-message{margin:0;color:#ffd787;font-size:.875rem}#login-message:empty,#message:empty{display:none}
-#sign-dialog{width:min(92%,34rem);max-height:85dvh;overflow:auto;padding:1.2rem;border:2px solid #e8be7c;border-radius:.55rem;background:#263448;color:#fff7e5}#sign-dialog::backdrop{background:#0c131bc4}#sign-dialog h2{color:#ffd787}#sign-dialog form{background:none;border:0;padding:0;margin:0}#sign-dialog button{margin-top:.4rem}
+#sign-dialog,#portal-dialog{width:min(92%,34rem);max-height:85dvh;overflow:auto;padding:1.2rem;border:2px solid #e8be7c;border-radius:.55rem;background:#263448;color:#fff7e5}#sign-dialog::backdrop,#portal-dialog::backdrop{background:#0c131bc4}#sign-dialog h2,#portal-dialog h2{color:#ffd787}#sign-dialog form,#portal-dialog form{background:none;border:0;padding:0;margin:0}#sign-dialog button,#portal-dialog button{margin-top:.4rem}
 @media(max-width:620px){#login-view{grid-template-columns:1fr}.login-scene{min-height:9rem;padding:1rem;background-position:right 1rem center;background-size:64px}.login-scene h1{font-size:1.65rem;padding-right:66px}}
 #challenge{margin:.8rem 0;padding:.75rem;border:1px solid #54667c;border-radius:.4rem}
 #challenge h3,#turn-summary h3{margin:0 0 .35rem}#challenge table{border-collapse:collapse;font-size:.9rem;margin:.45rem 0}#challenge th,#challenge td{padding:.25rem .45rem;text-align:right;border-bottom:1px solid #536174}#challenge th:first-child{text-align:left}#prediction{width:7rem}
@@ -59,7 +59,11 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
       </div>
       <button type="button" id="interaction" class="primary" disabled>Interaksi (E)</button>
     </div>
-    <p><small>WASD atau tombol panah untuk bergerak. Dekati papan POLBAN, Trainer, atau slime lalu tekan E.</small></p>
+    <p><small>WASD atau tombol panah untuk bergerak. Dekati papan POLBAN, portal, Trainer, atau slime lalu tekan E.</small></p>
+    <div class="row" style="margin-top:.5rem">
+      <button type="button" id="shortcut-level2">Portal ke Lantai 2 (:3002)</button>
+      <button type="button" id="shortcut-level1">Pintasan ke Lantai 1 (:3001)</button>
+    </div>
   </section>
   <section id="battle" hidden aria-labelledby="battle-title">
     <div class="encounter game-viewport">
@@ -77,7 +81,7 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
       <label for="prediction">Peluang Serang berikutnya (%)<input id="prediction" type="number" min="0" max="100" step="0.1" inputmode="decimal" autocomplete="off" aria-describedby="prediction-help"></label>
       <p id="prediction-help"><small>Bulatkan ke satu angka desimal, lalu pilih aksi. Kosongkan untuk melewati prediksi.</small></p>
     </div>
-    <div class="row"><button type="button" class="primary" data-action="attack">Serang</button><button type="button" data-action="guard">Bertahan</button><button type="button" data-action="capture">Tangkap</button></div>
+    <div class="row"><button type="button" class="primary" data-action="attack">Serang</button><button type="button" class="primary" data-action="guard">Bertahan</button><button type="button" data-action="capture">Tangkap</button></div>
     <div id="turn-summary" aria-live="polite" hidden><h3 id="turn-title"></h3><p id="turn-actions"></p><p id="turn-hp"></p><p id="turn-prediction"></p></div>
     <p id="battle-result" aria-live="polite"></p>
     <p id="capture-hint"></p>
@@ -106,6 +110,14 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
   <p>Gunakan <strong>Hitung peluang stasioner</strong> untuk mencari distribusi yang tetap setelah dikalikan dengan <var>P</var>. Vektor itu memenuhi <var>Px</var> = <var>x</var> dengan nilai eigen 1.</p>
   <form method="dialog"><button class="primary" autofocus>Tutup</button></form>
 </dialog>
+<dialog id="portal-dialog" aria-labelledby="portal-title">
+  <h2 id="portal-title">Portal Menara</h2>
+  <p>Kembali ke <strong>Lantai 2 — Jembatan Vektor (:3002)</strong>?</p>
+  <form method="dialog" class="row">
+    <button type="button" id="confirm-portal" class="primary">Masuk Portal (Lantai 2)</button>
+    <button value="cancel">Batal</button>
+  </form>
+</dialog>
 <script type="module">
 import { Courtyard } from './courtyard.js?v=polban';
 
@@ -116,6 +128,7 @@ const companion = el('companion');
 const field = new Courtyard(el('field'));
 const interaction = el('interaction');
 const signDialog = el('sign-dialog');
+const portalDialog = el('portal-dialog');
 const directions = { ArrowUp: [0,-1], KeyW: [0,-1], ArrowLeft: [-1,0], KeyA: [-1,0], ArrowDown: [0,1], KeyS: [0,1], ArrowRight: [1,0], KeyD: [1,0] };
 const actions = [...document.querySelectorAll('[data-action]')];
 const names = ['Trainer', 'Slime Lumut', 'Slime Embun', 'Slime Senja'];
@@ -130,8 +143,8 @@ let correctPredictions = 0, attemptedPredictions = 0;
 let busy = false;
 let battleView = false;
 let saveStatus = 'Siap';
-
 let currentUsername = '';
+
 const urlParams = new URLSearchParams(window.location.search);
 const urlUser = urlParams.get('user')?.trim() || '';
 const fromLevel = urlParams.get('from')?.trim() || '';
@@ -148,18 +161,34 @@ if (fromLevel || urlUser) {
     : `Username "${urlUser}" terisi otomatis dari sesi sebelumnya.`;
 }
 
+function goToLevel(port) {
+  const params = new URLSearchParams({ from: '3' });
+  if (currentUsername) params.set('user', currentUsername);
+  window.location.href = `http://localhost:${port}/?${params.toString()}`;
+}
+
 function renderFieldStatus(state) {
   const nearby = field.nearby();
   const nearSign = field.nearSignpost();
+  const nearPortal = field.nearPortal();
   const { x, y, cameraX, cameraY } = field.state();
-  const debug = `Petak (${x}, ${y}) · Kamera (${cameraX}, ${cameraY}) px · Mode ${battleView ? 'Tanding' : 'Eksplorasi'} · Terdekat ${nearSign ? 'Papan POLBAN' : nearby == null ? '-' : names[nearby]} · Simpan ${saveStatus}`;
+  const nearest = nearSign ? 'Papan POLBAN' : nearPortal ? 'Portal Lantai 2' : nearby == null ? '-' : names[nearby];
+  const debug = `Petak (${x}, ${y}) · Kamera (${cameraX}, ${cameraY}) px · Mode ${battleView ? 'Tanding' : 'Eksplorasi'} · Terdekat ${nearest} · Simpan ${saveStatus}`;
   el('debug-status').textContent = battleView ? `${debug} · Giliran ${state.turn_no} · Serang / Bertahan ${percentages(state.probabilities)}` : debug;
-  interaction.disabled = !nearSign && (nearby == null || busy || Boolean(pending));
-  interaction.textContent = nearSign ? 'Baca papan POLBAN (E)' : nearby == null ? 'Interaksi (E)' : nearby === 0 ? 'Tantang Trainer (E)' : `Dekati ${names[nearby]} (E)`;
+  interaction.disabled = !nearSign && !nearPortal && (nearby == null || busy || Boolean(pending));
+  interaction.textContent = nearSign
+    ? 'Baca papan POLBAN (E)'
+    : nearPortal
+      ? 'Masuk Portal Lantai 2 (E)'
+      : nearby == null
+        ? 'Interaksi (E)'
+        : nearby === 0
+          ? 'Tantang Trainer (E)'
+          : `Dekati ${names[nearby]} (E)`;
 }
 
 function move(dx, dy) {
-  if (!engine || battleView || signDialog.open) return;
+  if (!engine || battleView || signDialog.open || portalDialog.open) return;
   field.move(dx, dy);
   renderFieldStatus(snapshot());
 }
@@ -307,6 +336,8 @@ login.addEventListener('submit', async (event) => {
   loginMessage.textContent = '';
   button.textContent = 'Memuat progres…';
   try {
+    const wasm = await import('./pkg/game_wasm.js?v=starter-party');
+    await wasm.default({ module_or_path: new URL('./pkg/game_wasm_bg.wasm?v=starter-party', import.meta.url) });
     const credentials = Object.fromEntries(new FormData(login));
     currentUsername = credentials.username.trim();
     const { state } = await api('/api/login', credentials);
@@ -318,6 +349,8 @@ login.addEventListener('submit', async (event) => {
     el('arrival-banner').hidden = true;
     el('login-view').hidden = true;
     el('game').hidden = false;
+    render();
+    el('field').focus();
   } catch (error) {
     loginMessage.textContent = error.message;
   } finally {
@@ -343,15 +376,21 @@ function startEncounter() {
   (id === 0 ? prediction : actions[0]).focus();
 }
 function interact() {
-  if (!engine || battleView || signDialog.open) return;
+  if (!engine || battleView || signDialog.open || portalDialog.open) return;
   if (field.nearSignpost()) {
     signDialog.showModal();
+  } else if (field.nearPortal()) {
+    portalDialog.showModal();
   } else {
     startEncounter();
   }
 }
 interaction.addEventListener('click', interact);
 signDialog.addEventListener('close', () => el('field').focus());
+portalDialog.addEventListener('close', () => el('field').focus());
+el('confirm-portal').addEventListener('click', () => goToLevel(3002));
+el('shortcut-level2').addEventListener('click', () => goToLevel(3002));
+el('shortcut-level1').addEventListener('click', () => goToLevel(3001));
 el('back-to-map').addEventListener('click', () => {
   if (!battleView || busy || pending || !engine.leave_battle()) return;
   battleView = false;
@@ -360,7 +399,7 @@ el('back-to-map').addEventListener('click', () => {
   el('field').focus();
 });
 window.addEventListener('keydown', (event) => {
-  if (!engine || battleView || signDialog.open || event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input,select,textarea')) return;
+  if (!engine || battleView || signDialog.open || portalDialog.open || event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input,select,textarea')) return;
   const direction = directions[event.code];
   if (direction) {
     event.preventDefault();
