@@ -33,7 +33,9 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
 .hp-track{height:.65rem;margin-top:.35rem;overflow:hidden;border-radius:1rem;background:#0e1723}.hp-fill{height:100%;background:#8cd3a1;transform-origin:left}
 #turn-summary{padding:.7rem .8rem;border-left:3px solid #e8be7c;background:#1c2536;margin:.75rem 0}#turn-summary p{margin:.2rem 0}
 @media(max-width:480px){#challenge{padding:.55rem}#challenge th,#challenge td{padding:.24rem .32rem}.encounter>div{min-width:0}}
+.arrival-banner{background:#1d3449;border:1px solid #6ba6d8;border-radius:.55rem;padding:.7rem .9rem;margin-bottom:.85rem;color:#d9eeff;font-size:.92rem}
 </style>
+<div id="arrival-banner" class="arrival-banner" hidden role="status"></div>
 <div id="login-view">
   <div class="login-scene"><small>Vector Valley · Sprint 03 · Bab 5</small><h1>Pelataran Menara</h1></div>
   <form id="login" aria-labelledby="login-title">
@@ -128,6 +130,23 @@ let correctPredictions = 0, attemptedPredictions = 0;
 let busy = false;
 let battleView = false;
 let saveStatus = 'Siap';
+
+let currentUsername = '';
+const urlParams = new URLSearchParams(window.location.search);
+const urlUser = urlParams.get('user')?.trim() || '';
+const fromLevel = urlParams.get('from')?.trim() || '';
+
+if (urlUser) {
+  login.elements.username.value = urlUser;
+  login.elements.password.focus();
+}
+if (fromLevel || urlUser) {
+  const banner = el('arrival-banner');
+  banner.hidden = false;
+  banner.textContent = fromLevel
+    ? `Berpindah dari Level ${fromLevel}${urlUser ? ` sebagai ${urlUser}` : ''} — silakan login untuk melanjutkan ke Lantai 3.`
+    : `Username "${urlUser}" terisi otomatis dari sesi sebelumnya.`;
+}
 
 function renderFieldStatus(state) {
   const nearby = field.nearby();
@@ -288,18 +307,17 @@ login.addEventListener('submit', async (event) => {
   loginMessage.textContent = '';
   button.textContent = 'Memuat progres…';
   try {
-    const wasm = await import('./pkg/game_wasm.js?v=starter-party');
-    await wasm.default({ module_or_path: new URL('./pkg/game_wasm_bg.wasm?v=starter-party', import.meta.url) });
-    const { state } = await api('/api/login', Object.fromEntries(new FormData(login)));
+    const credentials = Object.fromEntries(new FormData(login));
+    currentUsername = credentials.username.trim();
+    const { state } = await api('/api/login', credentials);
     const logs = await api('/api/battle-logs');
     engine = new wasm.Game(crypto.getRandomValues(new Uint32Array(1))[0], state.weather, Uint8Array.from(state.catches));
     el('logs').replaceChildren();
     for (const turn of logs) showTurn(turn);
     login.reset();
+    el('arrival-banner').hidden = true;
     el('login-view').hidden = true;
     el('game').hidden = false;
-    render();
-    el('field').focus();
   } catch (error) {
     loginMessage.textContent = error.message;
   } finally {
