@@ -28,6 +28,7 @@
     #login-form { display: flex; flex-direction: column; gap: 10px; align-items: center; }
     #login-form input, #login-form button { width: 240px; padding: 9px; border-radius: 4px; border: none; font-family: monospace; }
     #login-error { color: #f7768e; font-size: 12px; max-width: 280px; text-align: center; min-height: 16px; }
+    #arrival-banner { max-width: 320px; margin: 0; padding: 8px 12px; border: 1px solid #bb9af7; border-radius: 4px; background: #24283b; color: #e0d4ff; font-size: 12px; text-align: center; }
     #save-msg { color: #9ece6a; font-size: 12px; }
     #inventory { margin: 4px 0; color: #e0af68; font-size: 12px; text-align: center; }
     #inventory:empty { display: none; }
@@ -50,6 +51,7 @@
 <body>
   <div id="login-box">
     <h3>Vector Valley · Menara Sprint 2</h3>
+    <p id="arrival-banner" hidden></p>
     <form id="login-form">
       <input id="uname" placeholder="Nama pengguna / NIM" autocomplete="username" required />
       <input id="upass" type="password" placeholder="Kata sandi akun uji" autocomplete="current-password" required />
@@ -123,6 +125,20 @@
     const saveBtn = document.getElementById('btn-save');
     const unameInput = document.getElementById('uname');
     const upassInput = document.getElementById('upass');
+    const arrivalBanner = document.getElementById('arrival-banner');
+    let currentUser = '';
+    const urlParams = new URLSearchParams(location.search);
+    const arrivalUser = (urlParams.get('user') || '').trim().slice(0, 64);
+    const arrivalTexts = {
+      '1': 'Kamu tiba dari Lantai 1. Masukkan kata sandi untuk lanjut di Lantai 2.',
+      '3': 'Kamu kembali dari Lantai 3. Masukkan kata sandi untuk lanjut di Lantai 2.',
+    };
+    if (arrivalUser) {
+      unameInput.value = arrivalUser;
+      upassInput.focus();
+      arrivalBanner.textContent = arrivalTexts[urlParams.get('from')] || `Selamat datang di Lantai 2, ${arrivalUser}. Masukkan kata sandi untuk lanjut.`;
+      arrivalBanner.hidden = false;
+    }
     const inventoryEl = document.getElementById('inventory');
     const bridgeBtn = document.getElementById('btn-bridge');
     const bridgeDialog = document.getElementById('bridge-dialog');
@@ -309,6 +325,7 @@
         inventoryMask = -1;
         refreshInventory();
         const userId = data.user_id;
+        currentUser = unameInput.value.trim();
         upassInput.value = '';
         saveMsgEl.textContent = '';
 

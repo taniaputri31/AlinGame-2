@@ -190,7 +190,7 @@ async fn main() {
         .nest_service("/", ServeDir::new(&public_dir))
         .with_state(state);
 
-    let port = std::env::var("VECTOR_VALLEY_PORT").map_or(3000, |value| {
+    let port = std::env::var("VECTOR_VALLEY_PORT").map_or(3002, |value| {
         value
             .parse::<u16>()
             .expect("VECTOR_VALLEY_PORT harus berupa nomor port")
