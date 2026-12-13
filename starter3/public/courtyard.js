@@ -5,6 +5,7 @@ const WIDTH = 240;
 const HEIGHT = 160;
 const SPAWN = [23, 14];
 const SIGNPOST = { x: 22, y: 14, type: 'signpost' };
+const PORTAL = { x: 23, y: 18, type: 'portal' };
 
 export const encounterNames = Object.freeze(['Trainer', 'Slime Lumut', 'Slime Embun', 'Slime Senja']);
 
@@ -16,7 +17,7 @@ const encounters = [
 ];
 
 const terrain = Array.from({ length: ROWS }, () => Array(COLUMNS).fill('lawn'));
-const scenery = [SIGNPOST];
+const scenery = [SIGNPOST, PORTAL];
 
 function paint(kind, left, top, right, bottom) {
   for (let y = top; y <= bottom; y++) terrain[y].fill(kind, left, right + 1);
@@ -275,13 +276,35 @@ function drawLantern(ctx, x, y) {
   rect(ctx, '#48665c', x + 6, y - 2, 5, 2);
 }
 
-function drawSignpost(ctx, x, y, image) {
-  if (image?.complete && image.naturalWidth) {
-    ctx.drawImage(image, x - 8, y - 4);
-  } else {
-    rect(ctx, '#644433', x + 6, y + 6, 5, 9);
-    rect(ctx, '#395b61', x - 7, y - 2, 30, 10);
-  }
+function drawSignpost(ctx, x, y) {
+  rect(ctx, '#4f3426', x + 6, y + 6, 5, 10);
+  rect(ctx, '#7a523b', x + 7, y + 6, 3, 9);
+  rect(ctx, '#243c42', x - 8, y - 3, 32, 12);
+  rect(ctx, '#395b61', x - 7, y - 2, 30, 10);
+  rect(ctx, '#5a878e', x - 7, y - 2, 30, 1);
+
+  const ty = y + 1;
+  // Huruf J
+  rect(ctx, '#f4d081', x + 1, ty, 4, 1);
+  rect(ctx, '#f4d081', x + 3, ty + 1, 1, 3);
+  rect(ctx, '#f4d081', x + 1, ty + 3, 1, 1);
+  rect(ctx, '#f4d081', x + 2, ty + 4, 2, 1);
+  // Huruf T
+  rect(ctx, '#f4d081', x + 7, ty, 3, 1);
+  rect(ctx, '#f4d081', x + 8, ty + 1, 1, 4);
+  // Huruf K
+  rect(ctx, '#f4d081', x + 12, ty, 1, 5);
+  rect(ctx, '#f4d081', x + 14, ty, 1, 2);
+  rect(ctx, '#f4d081', x + 13, ty + 2, 1, 1);
+  rect(ctx, '#f4d081', x + 14, ty + 3, 1, 2);
+}
+
+function drawPortal(ctx, x, y, time) {
+  const pulse = Math.floor(time / 180) % 2;
+  rect(ctx, '#263859', x + 1, y + 1, 14, 14);
+  rect(ctx, pulse ? '#54c5ff' : '#3a9bdc', x + 2, y + 2, 12, 12);
+  rect(ctx, pulse ? '#a7ecff' : '#7ad6ff', x + 4, y + 4, 8, 8);
+  rect(ctx, '#ffffff', x + 6, y + 6, 4, 4);
 }
 
 function drawActor(ctx, actor, image, time) {
@@ -347,6 +370,11 @@ export class Courtyard {
     return Math.abs(SIGNPOST.x - x) + Math.abs(SIGNPOST.y - y) === 1;
   }
 
+  nearPortal() {
+    const { x, y } = this.player;
+    return Math.abs(PORTAL.x - x) + Math.abs(PORTAL.y - y) <= 1;
+  }
+
   nearby() {
     const { x, y } = this.player;
     const id = encounters.findIndex(npc => Math.abs(npc.x - x) + Math.abs(npc.y - y) === 1);
@@ -392,6 +420,7 @@ export class Courtyard {
         case 'tower': drawTower(ctx); break;
         case 'lantern': drawLantern(ctx, x, y); break;
         case 'signpost': drawSignpost(ctx, x, y, this.sprites['polban-sign']); break;
+        case 'portal': drawPortal(ctx, x, y, time); break;
         case 'actor': drawActor(ctx, prop, this.sprites[prop.sprite], time); break;
       }
     }
