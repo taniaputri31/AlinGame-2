@@ -32,6 +32,9 @@
     #save-msg { color: #9ece6a; font-size: 12px; }
     #inventory { margin: 4px 0; color: #e0af68; font-size: 12px; text-align: center; }
     #inventory:empty { display: none; }
+    #portal-status { margin: 2px 0; font-size: 12px; color: #bb9af7; text-align: center; }
+    #btn-portal { padding: 8px 12px; border: 0; border-radius: 4px; background: #bb9af7; color: #1a1b26; font: inherit; cursor: pointer; }
+    #btn-portal:disabled { opacity: .5; cursor: not-allowed; }
     #hud { margin: 6px 0; font-size: 12px; color: #a9b1d6; text-align: center; }
     #btn-bridge, #bridge-dialog button { padding: 8px 12px; border: 0; border-radius: 4px; background: #e0af68; color: #1a1b26; font: inherit; cursor: pointer; }
     #bridge-dialog button:disabled { opacity: .5; cursor: default; }
@@ -76,6 +79,8 @@
     <p id="hud">Login untuk mulai bermain.</p>
     <p id="inventory" aria-live="polite"></p>
     <button id="btn-bridge" type="button" hidden>Periksa jembatan</button>
+    <p id="portal-status"></p>
+    <button id="btn-portal" type="button" hidden></button>
   </div>
   <div class="controls">
     <div class="dpad">
@@ -149,6 +154,16 @@
     const basisC2 = document.getElementById('basis-c2');
     const basisFeedback = document.getElementById('basis-feedback');
     const solveBtn = document.getElementById('btn-bridge-solve');
+    const portalStatusEl = document.getElementById('portal-status');
+    const portalBtn = document.getElementById('btn-portal');
+    const WORLD = { width: 384, height: 256 };
+    const CURRENT_FLOOR = 2;
+    const PORTALS = [
+      { label: 'L1', title: 'Lantai 1', port: 3001, x: 16, y: 176, w: 16, h: 32, needsBridge: false },
+      { label: 'L3', title: 'Lantai 3', port: 3003, x: 352, y: 112, w: 16, h: 32, needsBridge: true },
+    ];
+    let activePortal = null;
+    let leaving = false;
 
     let engine = null;
     const spritePreference = 'vector-valley-sprint02-sprites';
@@ -281,6 +296,74 @@
       basisFeedback.textContent = 'Koordinat belum tepat. Hitung kembali c₁b₁ + c₂b₂ untuk target (4, 2).';
     });
 
+    function cameraOrigin() {
+      const camX = Math.min(Math.max(Math.trunc(engine.get_pos_x()) + 8 - 120, 0), WORLD.width - 240);
+      const camY = Math.min(Math.max(Math.trunc(engine.get_pos_y()) + 8 - 80, 0), WORLD.height - 160);
+      return [camX, camY];
+    }
+    function portalUnlocked(portal) {
+      return !portal.needsBridge || engine.bridge_open();
+    }
+    function nearPortal(portal) {
+      const cx = engine.get_pos_x() + 8;
+      const cy = engine.get_pos_y() + 8;
+      return cx >= portal.x - 12 && cx <= portal.x + portal.w + 12
+        && cy >= portal.y - 8 && cy <= portal.y + portal.h + 8;
+    }
+    const GLYPHS = {
+      L: ['X..', 'X..', 'X..', 'X..', 'XXX'],
+      '1': ['.X.', 'XX.', '.X.', '.X.', 'XXX'],
+      '3': ['XXX', '..X', '.XX', '..X', 'XXX'],
+    };
+    function drawPixelText(ctx, text, x, y, scale) {
+      ctx.fillStyle = '#1a1b26';
+      [...text].forEach((char, index) => {
+        const rows = GLYPHS[char];
+        if (!rows) return;
+        rows.forEach((row, ry) => {
+          [...row].forEach((cell, rx) => {
+            if (cell === 'X') ctx.fillRect(x + (index * 4 + rx) * scale, y + ry * scale, scale, scale);
+          });
+        });
+      });
+    }
+    function drawPortals(ctx) {
+      const [camX, camY] = cameraOrigin();
+      for (const portal of PORTALS) {
+        const x = portal.x - camX;
+        const y = portal.y - camY;
+        if (x + portal.w < 0 || x > 240 || y + portal.h < 0 || y > 160) continue;
+        const open = portalUnlocked(portal);
+        ctx.fillStyle = open ? '#bb9af7' : '#565f89';
+        ctx.fillRect(x, y, portal.w, portal.h);
+        ctx.strokeStyle = open ? '#e0d4ff' : '#9aa5ce';
+        ctx.strokeRect(x + 0.5, y + 0.5, portal.w - 1, portal.h - 1);
+        const scale = 1;
+        const textWidth = (portal.label.length * 4 - 1) * scale;
+        drawPixelText(ctx, portal.label, x + Math.floor((portal.w - textWidth) / 2), y + Math.floor((portal.h - 5 * scale) / 2), scale);
+      }
+    }
+    function floorUrl(portal) {
+      return `${location.protocol}//${location.hostname}:${portal.port}/?user=${encodeURIComponent(currentUser)}&from=${CURRENT_FLOOR}`;
+    }
+    async function usePortal(portal) {
+      if (!engine || leaving || !portalUnlocked(portal)) return;
+      leaving = true;
+      mask = 0;
+      const saved = await saveProgress();
+      if (!engine || (!saved && !confirm(`Progres belum tersimpan. Tetap pindah ke ${portal.title}?`))) {
+        leaving = false;
+        return;
+      }
+      location.href = floorUrl(portal);
+    }
+    portalBtn.addEventListener('click', () => {
+      if (activePortal) usePortal(activePortal);
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyE' && !e.repeat && engine && !bridgeDialog.open && activePortal) usePortal(activePortal);
+    });
+
     loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (loginBtn.disabled) return;
@@ -345,6 +428,20 @@
             }
             refreshInventory();
             bridgeBtn.hidden = engine.bridge_open() || !engine.near_bridge();
+            activePortal = PORTALS.find(nearPortal) || null;
+            if (activePortal) {
+              const open = portalUnlocked(activePortal);
+              portalBtn.hidden = false;
+              portalBtn.disabled = !open || leaving;
+              portalBtn.textContent = open
+                ? `Pindah ke ${activePortal.title} (E)`
+                : `${activePortal.title} terkunci · buka jembatan dulu`;
+            } else {
+              portalBtn.hidden = true;
+            }
+            portalStatusEl.textContent = engine.bridge_open()
+              ? 'Portal Lantai 3 (tepi timur): AKTIF. Seberangi jembatan lalu masuk ke kotak ungu L3.'
+              : 'Portal Lantai 3 (tepi timur): TERKUNCI. Buka jembatan dulu.';
             const showSign = engine.near_signpost();
             if (showSign) {
               const hint = engine.bridge_open()
@@ -355,6 +452,7 @@
             signHint.hidden = !showSign;
             const px = new Uint8ClampedArray(wasm.memory.buffer, engine.get_buffer_ptr(), 240 * 160 * 4);
             ctx.putImageData(new ImageData(px, 240, 160), 0, 0);
+            drawPortals(ctx);
             const posText = `(${engine.get_pos_x().toFixed(1)}, ${engine.get_pos_y().toFixed(1)})`;
             statusEl.textContent = `Lantai 2 · Jembatan Vektor | Posisi: ${posText}`;
             hudEl.textContent = engine.bridge_open()
@@ -378,8 +476,8 @@
       }
     });
 
-    saveBtn.addEventListener('click', async () => {
-      if (!engine || saveBtn.disabled) return;
+    async function saveProgress() {
+      if (!engine || saveBtn.disabled) return false;
       saveBtn.disabled = true;
       saveMsgEl.textContent = 'Menyimpan...';
       try {
@@ -400,6 +498,7 @@
           mask = 0;
           bridgeDialog.close();
           bridgeBtn.hidden = true;
+          portalBtn.hidden = true;
           spriteBtn.hidden = true;
           signHint.hidden = true;
           inventoryEl.textContent = '';
@@ -408,13 +507,13 @@
           saveMsgEl.textContent = '';
           loginErr.textContent = 'Sesi berakhir. Silakan login kembali.';
           upassInput.focus();
-          return;
+          return false;
         }
         if (!resp.ok) {
           const data = await resp.json().catch(() => ({}));
           saveMsgEl.style.color = '#f7768e';
           saveMsgEl.textContent = data.error || 'Gagal menyimpan progres.';
-          return;
+          return false;
         }
         saveMsgEl.style.color = '#9ece6a';
         saveMsgEl.textContent = 'Progres tersimpan di game.db.';
@@ -423,14 +522,17 @@
             saveMsgEl.textContent = '';
           }
         }, 2500);
+        return true;
       } catch (err) {
         saveMsgEl.style.color = '#f7768e';
         saveMsgEl.textContent = 'Gagal terhubung ke server.';
         console.error(err);
+        return false;
       } finally {
         saveBtn.disabled = !engine;
       }
-    });
+    }
+    saveBtn.addEventListener('click', saveProgress);
   </script>
 </body>
 </html>
