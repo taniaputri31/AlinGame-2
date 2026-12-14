@@ -8,6 +8,7 @@ const HEIGHT = 160;
 const SPAWN = [23, 14];
 const STAIRS = { x: 24, y: 16 };
 const SIGNPOST = { x: 22, y: 14, type: 'signpost' };
+const PORTAL = { x: 23, y: 18, type: 'portal' };
 
 export const encounterNames = Object.freeze(['Trainer', 'Slime Lumut', 'Slime Embun', 'Slime Senja']);
 
@@ -19,7 +20,7 @@ const encounters = [
 ];
 
 const terrain = Array.from({ length: ROWS }, () => Array(COLUMNS).fill('lawn'));
-const scenery = [SIGNPOST];
+const scenery = [SIGNPOST, PORTAL];
 
 function paint(kind, left, top, right, bottom) {
   for (let y = top; y <= bottom; y++) terrain[y].fill(kind, left, right + 1);
@@ -294,6 +295,14 @@ function drawLantern(ctx, x, y) {
   rect(ctx, '#48665c', x + 6, y - 2, 5, 2);
 }
 
+function drawPortal(ctx, x, y, time) {
+  const pulse = Math.floor(time / 180) % 2;
+  rect(ctx, '#263859', x + 1, y + 1, 14, 14);
+  rect(ctx, pulse ? '#54c5ff' : '#3a9bdc', x + 2, y + 2, 12, 12);
+  rect(ctx, pulse ? '#a7ecff' : '#7ad6ff', x + 4, y + 4, 8, 8);
+  rect(ctx, '#ffffff', x + 6, y + 6, 4, 4);
+}
+
 function drawSignpost(ctx, x, y, image) {
   if (image?.complete && image.naturalWidth) {
     ctx.drawImage(image, x - 8, y - 4);
@@ -372,6 +381,11 @@ export class Courtyard {
     return Math.abs(SIGNPOST.x - x) + Math.abs(SIGNPOST.y - y) === 1;
   }
 
+  nearPortal() {
+    const { x, y } = this.player;
+    return Math.abs(PORTAL.x - x) + Math.abs(PORTAL.y - y) <= 1;
+  }
+
   nearby() {
     const { x, y } = this.player;
     const id = encounters.findIndex(npc => Math.abs(npc.x - x) + Math.abs(npc.y - y) === 1);
@@ -419,6 +433,7 @@ export class Courtyard {
         case 'signpost': drawSignpost(ctx, x, y, this.sprites['polban-sign']); break;
         case 'player': drawPenjinak(ctx, prop.actor, x + TILE / 2, y + TILE - 2, time); break;
         case 'actor': drawActor(ctx, prop, this.sprites[prop.sprite], time); break;
+        case 'portal': drawPortal(ctx, x, y, time); break;
       }
     }
     ctx.restore();
