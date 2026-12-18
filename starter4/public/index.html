@@ -119,6 +119,14 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
   <p id="lab-prompt"></p><form id="lab-form"><div id="lab-fields"></div><div class="row"><button class="primary" id="lab-submit">Periksa jawaban</button><button type="button" id="lab-retry" hidden>Coba simpan lagi</button></div></form>
   <p id="lab-status" role="status"></p>
 </dialog>
+<dialog id="portal-dialog" aria-labelledby="portal-title">
+  <h2 id="portal-title">Portal Menara</h2>
+  <p>Kembali ke <strong>Lantai 3 — Pelataran Menara (:3003)</strong>?</p>
+  <form method="dialog" class="row">
+    <button type="button" id="confirm-portal" class="primary">Masuk Portal (Lantai 3)</button>
+    <button value="cancel">Batal</button>
+  </form>
+</dialog>
 <script type="module">
 import { Courtyard } from './courtyard.js';
 import { Basement, labComplete, rooms } from './basement.js';
@@ -152,6 +160,14 @@ const interaction = el('interaction');
 const towerOrigin = 'http://localhost:43108';
 let checkingTower = false;
 const signDialog = el('sign-dialog');
+const signDialog = el('sign-dialog');
+const portalDialog = el('portal-dialog');
+
+function goToLevel(port) {
+  const params = new URLSearchParams({ from: '4' });
+  if (accountName) params.set('user', accountName);
+  window.location.href = `http://localhost:${port}/?${params.toString()}`;
+}
 const directions = { ArrowUp: [0,-1], KeyW: [0,-1], ArrowLeft: [-1,0], KeyA: [-1,0], ArrowDown: [0,1], KeyS: [0,1], ArrowRight: [1,0], KeyD: [1,0] };
 const actions = [...document.querySelectorAll('[data-action]')];
 const names = ['Trainer', 'Slime Lumut', 'Slime Embun', 'Slime Senja'];
@@ -171,6 +187,17 @@ function renderFieldStatus(state) {
   const nearby = underground ? null : field.nearby();
   const nearSign = !underground && field.nearSignpost();
   const stairs = !underground && field.nearStairs();
+  const nearPortal = !underground && field.nearPortal();
+  const atPanel = underground && basement.nearPanel();
+  const atTowerStairs = underground && basement.nearTowerStairs();
+  const canWarp = atTowerStairs && labComplete(flags);
+  const room = rooms[basement.room];
+  const { x, y, cameraX, cameraY } = (underground ? basement : field).state();
+  const target = atPanel ? 'Panel matriks' : atTowerStairs ? 'Tangga menara' : stairs ? 'Tangga' : nearPortal ? 'Portal Lantai 3' : nearSign ? 'Papan POLBAN' : names[nearby] || '–';
+  const debug = `Petak (${x}, ${y}) · Kamera (${cameraX}, ${cameraY}) px · Mode ${battleView ? 'Tanding' : 'Eksplorasi'} · Terdekat ${target} · Simpan ${saveStatus}`;
+    el('debug-status').textContent = battleView ? `${debug} · Giliran ${state.turn_no} · Serang / Bertahan ${percentages(state.probabilities)}` : debug;
+    interaction.disabled = checkingTower || !(atPanel || canWarp || stairs || nearPortal || nearSign || (nearby != null && !busy && !pending));
+    interaction.textContent = atPanel ? 'Buka panel (E)' : atTowerStairs ? 'Naik ke menara (E)' : stairs ? 'Turun ke laboratorium (E)' : nearPortal ? 'Masuk Portal Lantai 3 (E)' : nearSign ? 'Baca papan POLBAN (E)' : nearby == null ? 'Interaksi (E)' : nearby === 0 ? 'Tantang Trainer (E)' : `Dekati ${names[nearby]} (E)`;
   const atPanel = underground && basement.nearPanel();
   const atTowerStairs = underground && basement.nearTowerStairs();
   const canWarp = atTowerStairs && labComplete(flags);
@@ -196,7 +223,7 @@ function renderFieldStatus(state) {
 }
 
 function move(dx, dy) {
-  if (!engine || battleView || signDialog.open || panel.open || checkingTower) return;
+  if (!engine || battleView || signDialog.open || panel.open || portalDialog.open || checkingTower) return;
   if (underground) {
     const transition = basement.move(dx,dy,flags);
     if (transition === 'outside') underground = false;
@@ -423,6 +450,10 @@ function interact() {
     return;
   }
   if (field.nearStairs()) { basement.enter(0); underground = true; message.textContent = ''; render(); return; }
+  if (field.nearPortal()) {
+    portalDialog.showModal();
+    return;
+  }
   if (field.nearSignpost()) {
     signDialog.showModal();
   } else {
@@ -431,6 +462,8 @@ function interact() {
 }
 interaction.addEventListener('click', interact);
 signDialog.addEventListener('close', () => el('field').focus());
+portalDialog.addEventListener('close', () => el('field').focus());
+el('confirm-portal').addEventListener('click', () => goToLevel(3003));
 el('back-to-map').addEventListener('click', () => {
   if (!battleView || busy || pending || !engine.leave_battle()) return;
   battleView = false;
@@ -442,7 +475,7 @@ const held = new Set();
 window.addEventListener('keyup', event => held.delete(event.code));
 window.addEventListener('blur', () => held.clear());
 window.addEventListener('keydown', (event) => {
-  if (!engine || battleView || signDialog.open || panel.open || event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input,select,textarea')) return;
+  if (!engine || battleView || signDialog.open || panel.open || portalDialog.open || event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input,select,textarea')) return;
   const direction = directions[event.code];
   if (direction) {
     event.preventDefault();
