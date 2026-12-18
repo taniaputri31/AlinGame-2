@@ -54,6 +54,10 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
   <section id="overworld" aria-label="Peta Pelataran Menara">
     <header class="map-head"><div><small id="map-region">Vector Valley</small><h2 id="map-title">Pelataran Menara</h2></div><output id="lab-count" aria-label="Panel terverifikasi"></output></header>
     <canvas class="game-viewport" id="field" width="240" height="160" tabindex="0" aria-label="Peta. Gunakan WASD atau tombol panah untuk bergerak dan E untuk berinteraksi."></canvas>
+    <div class="row" style="margin-top:.5rem">
+      <button type="button" id="shortcut-level3">Kembali ke Lantai 3 (:3003)</button>
+      <button type="button" id="shortcut-level5">Lanjut ke Lantai 5 (:3005)</button>
+    </div>
     <div class="row map-controls">
       <div class="dpad" aria-label="Tombol arah">
         <button type="button" data-move="-1,-1" aria-label="Kiri atas">↖</button>
@@ -157,7 +161,7 @@ if (fromLevel || urlUser) {
     : `Username "${urlUser}" terisi otomatis dari sesi sebelumnya.`;
 }
 const interaction = el('interaction');
-const towerOrigin = 'http://localhost:43108';
+const towerOrigin = 'http://localhost:3005';
 let checkingTower = false;
 const signDialog = el('sign-dialog');
 const signDialog = el('sign-dialog');
@@ -432,7 +436,9 @@ async function warpToTower() {
     if (!response.ok) throw new Error();
     const ready = await response.json();
     if (ready.sprint !== 5 || ready.entrance !== 'basement') throw new Error();
-    window.location.assign(`${towerOrigin}/?entrance=basement`);
+    const params = new URLSearchParams({ entrance: 'basement', from: '4' });
+    if (accountName) params.set('user', accountName);
+    window.location.assign(`${towerOrigin}/?${params.toString()}`);
     message.textContent = '';
   } catch {
     message.textContent = `Sprint 05 belum dapat dijangkau di ${towerOrigin}. Buka paket vector-valley-starter-sprint5, build WASM dari folder game_wasm dengan \`wasm-pack build --target web --out-dir ../public/pkg\`, lalu jalankan \`cargo run --locked\` dari folder server. Biarkan server berjalan, lalu pilih Naik ke menara lagi.`;
@@ -464,6 +470,13 @@ interaction.addEventListener('click', interact);
 signDialog.addEventListener('close', () => el('field').focus());
 portalDialog.addEventListener('close', () => el('field').focus());
 el('confirm-portal').addEventListener('click', () => goToLevel(3003));
+el('confirm-portal').addEventListener('click', () => goToLevel(3003));
+el('shortcut-level3').addEventListener('click', () => goToLevel(3003));
+el('shortcut-level5').addEventListener('click', () => {
+  const params = new URLSearchParams({ entrance: 'basement', from: '4' });
+  if (accountName) params.set('user', accountName);
+  window.location.href = `${towerOrigin}/?${params.toString()}`;
+});
 el('back-to-map').addEventListener('click', () => {
   if (!battleView || busy || pending || !engine.leave_battle()) return;
   battleView = false;
