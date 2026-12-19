@@ -79,6 +79,7 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
     <div class="row" style="margin-top:.5rem">
       <button type="button" id="shortcut-level2">Portal ke Lantai 2 (:3002)</button>
       <button type="button" id="shortcut-level1">Pintasan ke Lantai 1 (:3001)</button>
+      <button type="button" id="shortcut-level4" class="primary">Lanjut ke Lantai 4 (:3004)</button>
     </div>
   </section>
   <section id="battle" hidden aria-labelledby="battle-title">
@@ -479,6 +480,7 @@ portalDialog.addEventListener('close', () => el('field').focus());
 el('confirm-portal').addEventListener('click', () => goToLevel(3002));
 el('shortcut-level2').addEventListener('click', () => goToLevel(3002));
 el('shortcut-level1').addEventListener('click', () => goToLevel(3001));
+el('shortcut-level4').addEventListener('click', () => goToLevel(3004));
 el('back-to-map').addEventListener('click', () => {
   if (!battleView || busy || pending || !engine.leave_battle()) return;
   battleView = false;
