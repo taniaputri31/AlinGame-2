@@ -3,6 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vector Valley - Sprint 04</title>
+<link rel="stylesheet" href="lab-status.css">
 <style>
 :root{color-scheme:dark;font:16px system-ui,sans-serif;background:#151a28;color:#f5f1e5}
 body{max-width:850px;margin:auto;padding:1.25rem}h1,h2,p{margin:.35rem 0 .75rem}h1{font-size:clamp(1.8rem,5vw,3rem)}
@@ -53,6 +54,7 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
 <main id="game" hidden>
   <section id="overworld" aria-label="Peta Pelataran Menara">
     <header class="map-head"><div><small id="map-region">Vector Valley</small><h2 id="map-title">Pelataran Menara</h2></div><output id="lab-count" aria-label="Panel terverifikasi"></output></header>
+      <div id="lab-status-strip" aria-live="polite"></div>
     <canvas class="game-viewport" id="field" width="240" height="160" tabindex="0" aria-label="Peta. Gunakan WASD atau tombol panah untuk bergerak dan E untuk berinteraksi."></canvas>
     <div class="row" style="margin-top:.5rem">
       <button type="button" id="shortcut-level3">Kembali ke Lantai 3 (:3003)</button>
@@ -134,6 +136,7 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
 <script type="module">
 import { Courtyard } from './courtyard.js';
 import { Basement, labComplete, rooms } from './basement.js';
+import { renderLabStatus } from './lab-status.js';
 
 const el = (id) => document.getElementById(id);
 const login = el('login');
@@ -205,6 +208,7 @@ function renderFieldStatus(state) {
   el('overworld').setAttribute('aria-label', el('map-title').textContent);
   el('map-region').textContent = underground ? `Laboratorium Menara · B${basement.room+1}` : 'Vector Valley';
   el('lab-count').textContent = `${rooms.filter(r => flags[r.flag]).length}/4 panel`;
+  renderLabStatus(el('lab-status-strip'), flags);
   if (!underground) {
     el('map-help').textContent = 'Gunakan WASD, panah, atau tombol arah. Tangga laboratorium berada di tenggara papan POLBAN.';
   } else {

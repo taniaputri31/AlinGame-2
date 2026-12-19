@@ -1,0 +1,7 @@
+.lab-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0 .25rem; padding: 0; list-style: none; }
+.lab-chips li { padding: .15rem .55rem; border: 1px solid #53656b; border-radius: 1rem; font: 600 .8rem ui-monospace, monospace; }
+.lab-chips li.done { color: #c4f6ae; border-color: #7fb88a; background: #1f3a2d; }
+.lab-chips li.todo { color: #c7cde0; }
+.lab-gate { margin: .2rem 0 .6rem; font-size: .85rem; }
+.lab-gate.locked { color: #ffd787; }
+.lab-gate.open { color: #c4f6ae; }
