@@ -14,11 +14,27 @@ pub type Vec3 = [f64; 3];
 /// Sampel yang bukan anggota diabaikan. Skalar `NaN` atau ±∞ membuat hasil `false`.
 /// Hasil `true` hanya berlaku untuk sampel yang diperiksa.
 pub fn is_subspace_under_samples(
-    _in_set: impl Fn(Vec3) -> bool,
-    _samples: &[Vec3],
-    _scalars: &[f64],
+    in_set: impl Fn(Vec3) -> bool,
+    samples: &[Vec3],
+    scalars: &[f64],
 ) -> bool {
-    todo!("Periksa vektor nol, kemudian penjumlahan dan perkalian skalar pada setiap sampel anggota.")
+    if scalars.iter().any(|k| !k.is_finite()) || !in_set([0.0, 0.0, 0.0]) {
+        return false;
+    }
+    let members: Vec<Vec3> = samples.iter().copied().filter(|&u| in_set(u)).collect();
+    for &u in &members {
+        for &v in &members {
+            if !in_set([u[0] + v[0], u[1] + v[1], u[2] + v[2]]) {
+                return false;
+            }
+        }
+        for &k in scalars {
+            if !in_set([k * u[0], k * u[1], k * u[2]]) {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 /// PROGRAM 10 (Minggu 12): Ortogonalisasi dan normalisasi Gram-Schmidt di R^3.
@@ -28,8 +44,28 @@ pub fn is_subspace_under_samples(
 /// Tanda tiap vektor basis bebas.
 /// Kembalikan `None` jika ada residual yang normanya <= EPS atau ada masukan
 /// yang tidak berhingga.
-pub fn gram_schmidt_3d(_v1: Vec3, _v2: Vec3, _v3: Vec3) -> Option<[Vec3; 3]> {
-    todo!("Kurangi proyeksi pada basis yang sudah ortonormal, lalu normalisasi tiap vektor.")
+pub fn gram_schmidt_3d(v1: Vec3, v2: Vec3, v3: Vec3) -> Option<[Vec3; 3]> {
+    let input = [v1, v2, v3];
+    if input.iter().flatten().any(|x| !x.is_finite()) {
+        return None;
+    }
+    let dot = |a: Vec3, b: Vec3| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let mut basis: Vec<Vec3> = Vec::new();
+    for v in input {
+        let mut residual = v;
+        for e in &basis {
+            let p = dot(v, *e);
+            for i in 0..3 {
+                residual[i] -= p * e[i];
+            }
+        }
+        let norm = dot(residual, residual).sqrt();
+        if !norm.is_finite() || norm <= EPS {
+            return None;
+        }
+        basis.push([residual[0] / norm, residual[1] / norm, residual[2] / norm]);
+    }
+    Some([basis[0], basis[1], basis[2]])
 }
 
 /// PROGRAM 11 (Minggu 13): Transformasi linear pada vektor, T(v) = A v.
