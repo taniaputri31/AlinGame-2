@@ -145,8 +145,24 @@ pub fn eigenspace_basis_2x2(a: Mat2, lambda: f64) -> Option<[f64; 2]> {
 /// Di atas ambang norma tersebut, toleransi residu bersifat relatif terhadap
 /// skala vektor. Kembalikan `false` jika ada masukan yang tidak berhingga
 /// atau jika `tol < 0`.
-pub fn verify_eigenvector(_a: Mat2, _lambda: f64, _v: [f64; 2], _tol: f64) -> bool {
-    todo!("Periksa ||A v - lambda v|| relatif terhadap ||v||.")
+pub fn verify_eigenvector(a: Mat2, lambda: f64, v: [f64; 2], tol: f64) -> bool {
+    if !lambda.is_finite()
+        || !tol.is_finite()
+        || tol < 0.0
+        || !v[0].is_finite()
+        || !v[1].is_finite()
+        || !a.iter().flatten().all(|x| x.is_finite())
+    {
+        return false;
+    }
+    let norm = v[0].hypot(v[1]);
+    if !norm.is_finite() || norm <= EPS {
+        return false;
+    }
+    let u = [v[0] / norm, v[1] / norm];
+    let r0 = a[0][0] * u[0] + a[0][1] * u[1] - lambda * u[0];
+    let r1 = a[1][0] * u[0] + a[1][1] * u[1] - lambda * u[1];
+    r0.hypot(r1) <= tol
 }
 
 #[cfg(test)]
