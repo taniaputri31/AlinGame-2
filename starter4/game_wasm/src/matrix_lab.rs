@@ -143,8 +143,62 @@ impl Matrix {
         Some(inv)
     }
     pub fn rank_and_nullity(&self) -> (usize, usize) {
-        todo!("Tentukan rank dan dimensi kernel.")
+        let mut m = self.clone();
+        let (pivots, _, _) = reduce(&mut m, self.cols);
+        let rank = pivots.len();
+        (rank, self.cols - rank)
     }
+}
+
+/// Reduksi baris (Gauss-Jordan) pada `limit` kolom pertama.
+/// Mengembalikan kolom pivot, jumlah pertukaran baris, dan hasil kali semua pivot
+/// (sebelum baris dibagi pivotnya). Dipakai oleh determinan, invers, rank, dan SPL.
+fn reduce(m: &mut Matrix, limit: usize) -> (Vec<usize>, usize, f64) {
+    let mut pivots = Vec::new();
+    let mut swaps = 0;
+    let mut product = 1.0;
+    let mut row = 0;
+    for col in 0..limit {
+        if row == m.rows {
+            break;
+        }
+        // Pilih baris dengan nilai mutlak terbesar di kolom ini agar hitungan stabil.
+        let mut best = row;
+        for r in row + 1..m.rows {
+            if m.get(r, col).abs() > m.get(best, col).abs() {
+                best = r;
+            }
+        }
+        if m.get(best, col).abs() <= EPS {
+            continue; // kolom ini tidak punya pivot
+        }
+        if best != row {
+            for c in 0..m.cols {
+                let tmp = m.get(row, c);
+                m.set(row, c, m.get(best, c));
+                m.set(best, c, tmp);
+            }
+            swaps += 1;
+        }
+        // Jadikan pivot bernilai 1.
+        let pivot = m.get(row, col);
+        product *= pivot;
+        for c in 0..m.cols {
+            m.set(row, c, m.get(row, c) / pivot);
+        }
+        // Nolkan kolom ini pada semua baris lain.
+        for r in 0..m.rows {
+            if r != row {
+                let factor = m.get(r, col);
+                for c in 0..m.cols {
+                    m.set(r, c, m.get(r, c) - factor * m.get(row, c));
+                }
+            }
+        }
+        pivots.push(col);
+        row += 1;
+    }
+    (pivots, swaps, product)
 }
 
 pub fn solve_spl_non_homogen(_a: &Matrix, _b: &[f64]) -> NonHomogenSolution {
