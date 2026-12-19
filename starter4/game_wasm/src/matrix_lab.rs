@@ -57,10 +57,90 @@ impl Matrix {
         result
     }
     pub fn det_obe(&self) -> Option<f64> {
-        todo!("Gunakan OBE dan perhitungkan pertukaran baris.")
+        if self.rows != self.cols {
+            return None;
+        }
+        let n = self.rows;
+        let mut a = self.clone();
+        let mut det = 1.0;
+        for col in 0..n {
+            let mut pivot = col;
+            for r in (col + 1)..n {
+                if a.get(r, col).abs() > a.get(pivot, col).abs() {
+                    pivot = r;
+                }
+            }
+            if a.get(pivot, col).abs() <= EPS {
+                return Some(0.0);
+            }
+            if pivot != col {
+                for c in 0..n {
+                    let tmp = a.get(col, c);
+                    a.set(col, c, a.get(pivot, c));
+                    a.set(pivot, c, tmp);
+                }
+                det = -det;
+            }
+            let p = a.get(col, col);
+            det *= p;
+            for r in (col + 1)..n {
+                let factor = a.get(r, col) / p;
+                for c in col..n {
+                    a.set(r, c, a.get(r, c) - factor * a.get(col, c));
+                }
+            }
+        }
+        Some(det)
     }
+
     pub fn inverse_gauss_jordan(&self) -> Option<Matrix> {
-        todo!("Gunakan eliminasi Gauss-Jordan. Periksa singularitas.")
+        if self.rows != self.cols {
+            return None;
+        }
+        let n = self.rows;
+        let mut a = self.clone();
+        let mut inv = Matrix::new(n, n, vec![0.0; n * n]);
+        for i in 0..n {
+            inv.set(i, i, 1.0);
+        }
+        for col in 0..n {
+            let mut pivot = col;
+            for r in (col + 1)..n {
+                if a.get(r, col).abs() > a.get(pivot, col).abs() {
+                    pivot = r;
+                }
+            }
+            if a.get(pivot, col).abs() <= EPS {
+                return None;
+            }
+            if pivot != col {
+                for c in 0..n {
+                    let t = a.get(col, c);
+                    a.set(col, c, a.get(pivot, c));
+                    a.set(pivot, c, t);
+                    let t = inv.get(col, c);
+                    inv.set(col, c, inv.get(pivot, c));
+                    inv.set(pivot, c, t);
+                }
+            }
+            let p = a.get(col, col);
+            for c in 0..n {
+                a.set(col, c, a.get(col, c) / p);
+                inv.set(col, c, inv.get(col, c) / p);
+            }
+            for r in 0..n {
+                if r != col {
+                    let factor = a.get(r, col);
+                    if factor != 0.0 {
+                        for c in 0..n {
+                            a.set(r, c, a.get(r, c) - factor * a.get(col, c));
+                            inv.set(r, c, inv.get(r, c) - factor * inv.get(col, c));
+                        }
+                    }
+                }
+            }
+        }
+        Some(inv)
     }
     pub fn rank_and_nullity(&self) -> (usize, usize) {
         todo!("Tentukan rank dan dimensi kernel.")
