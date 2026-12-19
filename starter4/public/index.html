@@ -164,7 +164,6 @@ const interaction = el('interaction');
 const towerOrigin = 'http://localhost:3005';
 let checkingTower = false;
 const signDialog = el('sign-dialog');
-const signDialog = el('sign-dialog');
 const portalDialog = el('portal-dialog');
 
 function goToLevel(port) {
@@ -202,16 +201,6 @@ function renderFieldStatus(state) {
     el('debug-status').textContent = battleView ? `${debug} · Giliran ${state.turn_no} · Serang / Bertahan ${percentages(state.probabilities)}` : debug;
     interaction.disabled = checkingTower || !(atPanel || canWarp || stairs || nearPortal || nearSign || (nearby != null && !busy && !pending));
     interaction.textContent = atPanel ? 'Buka panel (E)' : atTowerStairs ? 'Naik ke menara (E)' : stairs ? 'Turun ke laboratorium (E)' : nearPortal ? 'Masuk Portal Lantai 3 (E)' : nearSign ? 'Baca papan POLBAN (E)' : nearby == null ? 'Interaksi (E)' : nearby === 0 ? 'Tantang Trainer (E)' : `Dekati ${names[nearby]} (E)`;
-  const atPanel = underground && basement.nearPanel();
-  const atTowerStairs = underground && basement.nearTowerStairs();
-  const canWarp = atTowerStairs && labComplete(flags);
-  const room = rooms[basement.room];
-  const { x, y, cameraX, cameraY } = (underground ? basement : field).state();
-  const target = atPanel ? 'Panel matriks' : atTowerStairs ? 'Tangga menara' : stairs ? 'Tangga' : nearSign ? 'Papan POLBAN' : names[nearby] || '–';
-  const debug = `Petak (${x}, ${y}) · Kamera (${cameraX}, ${cameraY}) px · Mode ${battleView ? 'Tanding' : 'Eksplorasi'} · Terdekat ${target} · Simpan ${saveStatus}`;
-  el('debug-status').textContent = battleView ? `${debug} · Giliran ${state.turn_no} · Serang / Bertahan ${percentages(state.probabilities)}` : debug;
-  interaction.disabled = checkingTower || !(atPanel || canWarp || stairs || nearSign || (nearby != null && !busy && !pending));
-  interaction.textContent = atPanel ? 'Buka panel (E)' : atTowerStairs ? 'Naik ke menara (E)' : stairs ? 'Turun ke laboratorium (E)' : nearSign ? 'Baca papan POLBAN (E)' : nearby == null ? 'Interaksi (E)' : nearby === 0 ? 'Tantang Trainer (E)' : `Dekati ${names[nearby]} (E)`;
   el('map-title').textContent = underground ? room.name : 'Pelataran Menara';
   el('overworld').setAttribute('aria-label', el('map-title').textContent);
   el('map-region').textContent = underground ? `Laboratorium Menara · B${basement.room+1}` : 'Vector Valley';
