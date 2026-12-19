@@ -201,9 +201,31 @@ fn reduce(m: &mut Matrix, limit: usize) -> (Vec<usize>, usize, f64) {
     (pivots, swaps, product)
 }
 
-pub fn solve_spl_non_homogen(_a: &Matrix, _b: &[f64]) -> NonHomogenSolution {
-    todo!("Bedakan solusi unik, tak hingga, dan sistem tidak konsisten.")
+pub fn solve_spl_non_homogen(a: &Matrix, b: &[f64]) -> NonHomogenSolution {
+    assert_eq!(a.rows, b.len(), "jumlah elemen b harus sama dengan jumlah baris A");
+    let n = a.cols;
+    // Matriks augmented [A | b].
+    let mut augmented = Matrix::new(a.rows, n + 1, vec![0.0; a.rows * (n + 1)]);
+    for i in 0..a.rows {
+        for j in 0..n {
+            augmented.set(i, j, a.get(i, j));
+        }
+        augmented.set(i, n, b[i]);
+    }
+    let (pivots, _, _) = reduce(&mut augmented, n);
+    // Baris tanpa pivot yang ruas kanannya bukan nol berarti 0 = bilangan bukan nol.
+    for r in pivots.len()..a.rows {
+        if augmented.get(r, n).abs() > EPS {
+            return NonHomogenSolution::Inconsistent;
+        }
+    }
+    if pivots.len() == n {
+        NonHomogenSolution::Unique((0..n).map(|i| augmented.get(i, n)).collect())
+    } else {
+        NonHomogenSolution::Infinite
+    }
 }
+
 pub fn solve_spl_homogen(_a: &Matrix) -> HomogenSolution {
     todo!("Jika ada variabel bebas, kembalikan satu vektor kernel bukan nol.")
 }
