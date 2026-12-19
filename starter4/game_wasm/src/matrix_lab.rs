@@ -31,11 +31,30 @@ impl Matrix {
         assert!(row < self.rows && col < self.cols);
         self.data[row * self.cols + col] = value;
     }
-    pub fn multiply(&self, _rhs: &Matrix) -> Option<Matrix> {
-        todo!("Periksa dimensi dan hitung hasil perkalian matriks.")
+    pub fn multiply(&self, rhs: &Matrix) -> Option<Matrix> {
+        if self.cols != rhs.rows {
+            return None;
+        }
+        let mut result = Matrix::new(self.rows, rhs.cols, vec![0.0; self.rows * rhs.cols]);
+        for i in 0..self.rows {
+            for j  in 0..rhs.cols {
+                let mut sum = 0.0;
+                for k in 0..self.cols {
+                    sum += self.get(i, k) * rhs.get(k, j);
+                }
+                result.set(i, j, sum);
+            }
+        }
+        Some(result)
     }
     pub fn transpose(&self) -> Matrix {
-        todo!("Tukarkan baris dengan kolom.")
+        let mut result = Matrix::new(self.cols, self.rows, vec![0.0; self.rows * self.cols]);
+        for i in 0..self.rows {
+            for j in 0..self.cols {
+                result.set(j, i, self.get(i, j));
+            }
+        }
+        result
     }
     pub fn det_obe(&self) -> Option<f64> {
         todo!("Gunakan OBE dan perhitungkan pertukaran baris.")
@@ -54,8 +73,12 @@ pub fn solve_spl_non_homogen(_a: &Matrix, _b: &[f64]) -> NonHomogenSolution {
 pub fn solve_spl_homogen(_a: &Matrix) -> HomogenSolution {
     todo!("Jika ada variabel bebas, kembalikan satu vektor kernel bukan nol.")
 }
-pub fn cross_product_3d(_a: [f64; 3], _b: [f64; 3]) -> [f64; 3] {
-    todo!("Hitung hasil kali silang dengan kaidah tangan kanan.")
+pub fn cross_product_3d(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
 }
 
 #[cfg(test)]
