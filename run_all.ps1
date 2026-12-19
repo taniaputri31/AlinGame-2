@@ -6,6 +6,8 @@
   Starter 1 -> http://localhost:3001  (Lantai 1, Bab 3)
   Starter 2 -> http://localhost:3002  (Lantai 2, Bab 4)
   Starter 3 -> http://localhost:3003  (Lantai 3, Bab 5)
+  Starter 4 -> http://localhost:3004  (Lantai 4, Laboratorium Matriks)
+  Starter 5 -> http://localhost:3005  (Lantai 5, Puncak Menara)
 
   Setiap server dijalankan di jendela PowerShell sendiri. Port diatur lewat
   variabel lingkungan VECTOR_VALLEY_PORT.
@@ -18,7 +20,7 @@
   Jangan membuka peramban otomatis.
 
 .PARAMETER Stop
-  Hentikan server yang sedang berjalan di port 3001-3003, lalu keluar.
+  Hentikan server yang sedang berjalan di port 3001-3005, lalu keluar.
 
 .EXAMPLE
   .\run_all.ps1
@@ -37,7 +39,9 @@ $root = $PSScriptRoot
 $levels = @(
     @{ Name = 'starter1'; Port = 3001; CargoArgs = 'run' },
     @{ Name = 'starter2'; Port = 3002; CargoArgs = 'run --locked' },
-    @{ Name = 'starter3'; Port = 3003; CargoArgs = 'run --locked' }
+    @{ Name = 'starter3'; Port = 3003; CargoArgs = 'run --locked' },
+    @{ Name = 'starter4'; Port = 3004; CargoArgs = 'run --locked' },
+    @{ Name = 'starter5'; Port = 3005; CargoArgs = 'run --locked' }
 )
 
 if ($Stop) {

@@ -24,7 +24,7 @@ use std::{
 use tokio::sync::Semaphore;
 use tower_http::services::ServeDir;
 
-const SESSION_COOKIE: &str = "vector_valley_session_sprint04_student";
+const SESSION_COOKIE: &str = "vector_valley_session_sprint04";
 const SESSION_TTL: Duration = Duration::from_secs(8 * 60 * 60);
 
 type ApiError = (StatusCode, Json<ErrorResponse>);
@@ -184,7 +184,7 @@ async fn main() {
     let server_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     let db_path = server_dir.join("game.db");
     let public_dir = server_dir.join("../public");
-    let port = std::env::var("VECTOR_VALLEY_PORT").map_or(43106, |value| {
+    let port = std::env::var("VECTOR_VALLEY_PORT").map_or(3004, |value| {
         value
             .parse::<u16>()
             .expect("VECTOR_VALLEY_PORT harus berupa nomor port")
