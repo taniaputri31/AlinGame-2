@@ -179,7 +179,7 @@ async fn main() {
     let server_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     let db_path = server_dir.join("game.db");
     let public_dir = server_dir.join("../public");
-    let port = std::env::var("VECTOR_VALLEY_PORT").map_or(43108, |value| {
+    let port = std::env::var("VECTOR_VALLEY_PORT").map_or(3005, |value| {
         value
             .parse::<u16>()
             .expect("VECTOR_VALLEY_PORT harus berupa nomor port")
