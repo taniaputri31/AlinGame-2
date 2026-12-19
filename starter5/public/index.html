@@ -54,6 +54,10 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
   <section id="overworld" aria-label="Peta Pelataran Menara">
     <header class="map-head"><div><small id="map-region">Vector Valley</small><h2 id="map-title">Pelataran Menara</h2></div><output id="tower-count" aria-label="Tingkat terverifikasi"></output></header>
     <canvas class="game-viewport" id="field" width="240" height="160" tabindex="0" aria-label="Peta. Gunakan WASD atau tombol panah untuk bergerak dan E untuk berinteraksi."></canvas>
+    <div class="row" style="margin-top:.5rem">
+      <button type="button" id="shortcut-level4">Kembali ke Lantai 4 (:3004)</button>
+      <button type="button" id="shortcut-level1">Pintasan ke Lantai 1 (:3001)</button>
+    </div>
     <div class="row map-controls">
       <div class="dpad" aria-label="Tombol arah">
         <button type="button" data-move="-1,-1" aria-label="Kiri atas">↖</button>
@@ -120,6 +124,14 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
   <p id="tower-prompt"></p><form id="tower-form"><div id="tower-fields"></div><div class="row"><button class="primary" id="tower-submit">Periksa jawaban</button><button type="button" id="tower-retry" hidden>Coba simpan lagi</button><button type="button" id="guardian-attack" hidden>Coba serangan biasa</button></div></form>
   <p id="tower-status" role="status"></p>
 </dialog>
+<dialog id="portal-dialog" aria-labelledby="portal-title">
+  <h2 id="portal-title">Portal Menara</h2>
+  <p>Kembali ke <strong>Lantai 4 — Laboratorium Matriks (:3004)</strong>?</p>
+  <form method="dialog" class="row">
+    <button type="button" id="confirm-portal" class="primary">Masuk Portal (Lantai 4)</button>
+    <button value="cancel">Batal</button>
+  </form>
+</dialog>
 <script type="module">
 import { Courtyard } from './courtyard.js';
 import { Tower, floors } from './tower.js';
@@ -156,6 +168,14 @@ if (fromLevel || urlUser || fromBasement) {
 
 const interaction = el('interaction');
 const signDialog = el('sign-dialog');
+const portalDialog = el('portal-dialog');
+
+function goToLevel(port) {
+  const params = new URLSearchParams({ from: '5' });
+  if (accountName) params.set('user', accountName);
+  window.location.href = `http://localhost:${port}/?${params.toString()}`;
+}
+
 const directions = { ArrowUp: [0,-1], KeyW: [0,-1], ArrowLeft: [-1,0], KeyA: [-1,0], ArrowDown: [0,1], KeyS: [0,1], ArrowRight: [1,0], KeyD: [1,0] };
 const actions = [...document.querySelectorAll('[data-action]')];
 const names = ['Trainer', 'Slime Lumut', 'Slime Embun', 'Slime Senja'];
@@ -176,14 +196,15 @@ function renderFieldStatus(state) {
   const nearSign = !inside && field.nearSignpost();
   const nearDoor = !inside && field.nearTowerDoor();
   const nearStairs = !inside && field.nearStairs();
+  const nearPortal = !inside && field.nearPortal();
   const atPanel = inside && tower.nearPanel();
   const floor = floors[tower.floor];
   const { x, y, cameraX, cameraY } = (inside ? tower : field).state();
-  const target = atPanel ? (tower.floor === 2 ? 'Guardian Eigen' : 'Panel menara') : nearDoor ? 'Pintu menara' : nearStairs ? 'Tangga basement' : nearSign ? 'Papan POLBAN' : names[nearby] || '–';
+  const target = atPanel ? (tower.floor === 2 ? 'Guardian Eigen' : 'Panel menara') : nearDoor ? 'Pintu menara' : nearStairs ? 'Tangga basement' : nearPortal ? 'Portal Lantai 4' : nearSign ? 'Papan POLBAN' : names[nearby] || '–';
   const debug = `Petak (${x}, ${y}) · Kamera (${cameraX}, ${cameraY}) px · Mode ${battleView ? 'Tanding' : 'Eksplorasi'} · Terdekat ${target} · Simpan ${saveStatus}`;
   el('debug-status').textContent = battleView ? `${debug} · Giliran ${state.turn_no} · Serang / Bertahan ${percentages(state.probabilities)}` : debug;
-  interaction.disabled = !(atPanel || nearDoor || nearStairs || nearSign || (nearby != null && !busy && !pending));
-  interaction.textContent = atPanel ? (tower.floor === 2 ? 'Hadapi Guardian Eigen (E)' : 'Buka panel (E)') : nearDoor ? 'Masuk ke menara (E)' : nearStairs ? 'Turun ke basement (E)' : nearSign ? 'Baca papan POLBAN (E)' : nearby == null ? 'Interaksi (E)' : nearby === 0 ? 'Tantang Trainer (E)' : `Dekati ${names[nearby]} (E)`;
+  interaction.disabled = !(atPanel || nearDoor || nearStairs || nearPortal || nearSign || (nearby != null && !busy && !pending));
+  interaction.textContent = atPanel ? (tower.floor === 2 ? 'Hadapi Guardian Eigen (E)' : 'Buka panel (E)') : nearDoor ? 'Masuk ke menara (E)' : nearStairs ? 'Turun ke basement (E)' : nearPortal ? 'Masuk Portal Lantai 4 (E)' : nearSign ? 'Baca papan POLBAN (E)' : nearby == null ? 'Interaksi (E)' : nearby === 0 ? 'Tantang Trainer (E)' : `Dekati ${names[nearby]} (E)`;
   el('map-title').textContent = inside ? floor.name : 'Pelataran Menara';
   el('overworld').setAttribute('aria-label', el('map-title').textContent);
   el('map-region').textContent = inside ? `Menara JTK · Lantai ${tower.floor + 1}` : 'Vector Valley';
@@ -194,7 +215,7 @@ function renderFieldStatus(state) {
 }
 
 function move(dx, dy) {
-  if (!engine || battleView || signDialog.open || panel.open) return;
+  if (!engine || battleView || signDialog.open || panel.open || portalDialog.open) return;
   if (inside) {
     const transition = tower.move(dx,dy,flags);
     if (transition === 'outside') inside = false;
@@ -397,12 +418,16 @@ function enterTower() {
   message.textContent = '';
 }
 function interact() {
-  if (!engine || battleView || signDialog.open) return;
+  if (!engine || battleView || signDialog.open || portalDialog.open) return;
   if (panel.open) return;
   if (inside) { if (tower.nearPanel()) openTowerPanel(); return; }
   // Portal ganda: pintu menara adalah jalan masuk mandiri Sprint 5, tangga basement
   // adalah jalan alternatif. Keduanya menuju Lantai 1 dan tidak memuat soal Sprint 04.
   if (field.nearTowerDoor() || field.nearStairs()) {
+  if (field.nearPortal()) {
+  portalDialog.showModal();
+  return;
+}
     enterTower(); render(); return;
   }
   if (field.nearSignpost()) {
@@ -413,6 +438,10 @@ function interact() {
 }
 interaction.addEventListener('click', interact);
 signDialog.addEventListener('close', () => el('field').focus());
+portalDialog.addEventListener('close', () => el('field').focus());
+el('confirm-portal').addEventListener('click', () => goToLevel(3004));
+el('shortcut-level4').addEventListener('click', () => goToLevel(3004));
+el('shortcut-level1').addEventListener('click', () => goToLevel(3001));
 el('back-to-map').addEventListener('click', () => {
   if (!battleView || busy || pending || !engine.leave_battle()) return;
   battleView = false;
@@ -424,7 +453,7 @@ const held = new Set();
 window.addEventListener('keyup', event => held.delete(event.code));
 window.addEventListener('blur', () => held.clear());
 window.addEventListener('keydown', (event) => {
-  if (!engine || battleView || signDialog.open || panel.open || event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input,select,textarea')) return;
+  if (!engine || battleView || signDialog.open || panel.open || portalDialog.open || event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input,select,textarea')) return;
   const direction = directions[event.code];
   if (direction) {
     event.preventDefault();
