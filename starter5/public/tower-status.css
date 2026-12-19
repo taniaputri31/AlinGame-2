@@ -1,0 +1,14 @@
+.tower-progress-title { margin: .5rem 0 .25rem; font-size: .9rem; font-weight: 600; }
+.tower-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: .25rem 0; padding: 0; list-style: none; }
+.tower-chips li { padding: .15rem .55rem; border: 1px solid #53656b; border-radius: 1rem; font: 600 .8rem ui-monospace, monospace; }
+.tower-chips li.done { color: #c4f6ae; border-color: #7fb88a; background: #1f3a2d; }
+.tower-chips li.todo { color: #c7cde0; }
+.tower-progress-note { margin: .2rem 0 .6rem; font-size: .85rem; }
+.tower-progress-note.pending { color: #ffd787; }
+.tower-progress-note.complete { color: #c4f6ae; }
+#beam-preview { margin: .6rem 0; padding: .6rem .8rem; border-left: 3px solid #ffd479; background: #1c2536; }
+#beam-preview p { margin: .2rem 0; }
+#beam-preview svg { display: block; margin-top: .4rem; background: #151a28; border: 1px solid #454f65; border-radius: .35rem; }
+.beam-axis { stroke: #53656b; stroke-width: 1; }
+.beam-arrow { stroke: #ffd479; stroke-width: 2; }
+.beam-head { fill: #ffd479; }
