@@ -37,7 +37,9 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
 
 :root{background:#121b23;color:#f2eedf;font-family:"Segoe UI",system-ui,sans-serif}#overworld{background:#1c2b32;border-color:#43565c;padding:clamp(.65rem,2vw,1.25rem)}.map-head{display:flex;align-items:center;justify-content:space-between;gap:.8rem;margin-bottom:.8rem}.map-head small{color:#aad2c5;letter-spacing:.08em;text-transform:uppercase;font-size:.7rem;font-weight:700}.map-head h2{font-size:clamp(1.2rem,3vw,1.65rem);margin:.12rem 0 0}.map-head output{font:600 .82rem ui-monospace,monospace;color:#f1cb87;text-align:right}.dpad button:first-child,.dpad button:nth-child(2){grid-column:auto}.dpad button:nth-child(5){grid-column:3}.dpad button{min-height:40px}.game-viewport{outline:1px solid #53656b}#overworld p:last-child{margin-bottom:0}.map-controls{gap:.5rem}#tower-dialog{width:min(94vw,39rem);max-height:90dvh;padding:clamp(.9rem,3vw,1.65rem);background:#1e2c37;border:1px solid #819193;color:#f2eedf;border-radius:.65rem}#tower-dialog::backdrop{background:#071019cb}#tower-form{border:0;background:transparent;padding:0}#tower-prompt{white-space:pre-wrap;line-height:1.55}#tower-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr));gap:.5rem .8rem;margin-bottom:1rem}#tower-fields label{margin:0;font-size:.88rem}#tower-fields input{width:100%}#tower-status{color:#f4d081;margin-bottom:0}#tower-status:empty{display:none}
 .login-scene{position:relative;isolation:isolate;background:#17252e;overflow:hidden}.login-scene canvas{position:absolute;z-index:-2;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:pixelated}.login-scene::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#0d1923 0%,#0e1a25d4 19%,transparent 64%)}.login-scene small{color:#f1c27e}.login-scene h1{color:#fff5df;text-shadow:0 2px #17222c}@media(max-width:620px){.login-scene{min-height:12rem}.login-scene h1{padding:0}.login-scene canvas{object-position:center 44%}}
+.arrival-banner{background:#1d3449;border:1px solid #6ba6d8;border-radius:.55rem;padding:.7rem .9rem;margin-bottom:.85rem;color:#d9eeff;font-size:.92rem}
 </style>
+<div id="arrival-banner" class="arrival-banner" hidden role="status"></div>
 <div id="login-view">
   <div class="login-scene"><canvas id="cover" width="240" height="160" aria-hidden="true"></canvas><small>Vector Valley · Sprint 05 · Puncak Menara</small><h1>Puncak Menara</h1></div>
   <form id="login" aria-labelledby="login-title">
@@ -54,6 +56,10 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
     <header class="map-head"><div><small id="map-region">Vector Valley</small><h2 id="map-title">Pelataran Menara</h2></div><output id="tower-count" aria-label="Tingkat terverifikasi"></output></header>
     <div id="tower-progress" aria-live="polite"></div>
     <canvas class="game-viewport" id="field" width="240" height="160" tabindex="0" aria-label="Peta. Gunakan WASD atau tombol panah untuk bergerak dan E untuk berinteraksi."></canvas>
+    <div class="row" style="margin-top:.5rem">
+      <button type="button" id="shortcut-level4">Kembali ke Lantai 4 (:3004)</button>
+      <button type="button" id="shortcut-level1">Pintasan ke Lantai 1 (:3001)</button>
+    </div>
     <div class="row map-controls">
       <div class="dpad" aria-label="Tombol arah">
         <button type="button" data-move="-1,-1" aria-label="Kiri atas">↖</button>
@@ -120,6 +126,14 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
   <p id="tower-prompt"></p><div id="beam-preview" hidden></div><form id="tower-form"><div id="tower-fields"></div><div class="row"><button class="primary" id="tower-submit">Periksa jawaban</button><button type="button" id="tower-retry" hidden>Coba simpan lagi</button><button type="button" id="guardian-attack" hidden>Coba serangan biasa</button></div></form>
   <p id="tower-status" role="status"></p>
 </dialog>
+<dialog id="portal-dialog" aria-labelledby="portal-title">
+  <h2 id="portal-title">Portal Menara</h2>
+  <p>Kembali ke <strong>Lantai 4 — Laboratorium Matriks (:3004)</strong>?</p>
+  <form method="dialog" class="row">
+    <button type="button" id="confirm-portal" class="primary">Masuk Portal (Lantai 4)</button>
+    <button value="cancel">Batal</button>
+  </form>
+</dialog>
 <script type="module">
 import { Courtyard } from './courtyard.js';
 import { Tower, floors } from './tower.js';
@@ -137,8 +151,34 @@ const panel = el('tower-dialog');
 const fromBasement = new URLSearchParams(location.search).get('entrance') === 'basement';
 // `inside` berarti Penjinak berada di dalam menara.
 let inside = false, flags = {}, matrix, accountName, towerPending, towerSaving = false;
+const urlParams = new URLSearchParams(window.location.search);
+const urlUser = urlParams.get('user')?.trim() || '';
+const fromLevel = urlParams.get('from')?.trim() || '';
+
+if (urlUser) {
+  login.elements.username.value = urlUser;
+  login.elements.password.focus();
+}
+if (fromLevel || urlUser || fromBasement) {
+  const banner = el('arrival-banner');
+  banner.hidden = false;
+  banner.textContent = fromLevel
+    ? `Berpindah dari Level ${fromLevel}${urlUser ? ` sebagai ${urlUser}` : ''} — silakan login untuk menuju Puncak Menara.`
+    : fromBasement
+      ? 'Memasuki Puncak Menara dari tangga basement — silakan login untuk melanjutkan.'
+      : `Username "${urlUser}" terisi otomatis dari sesi sebelumnya.`;
+}
+
 const interaction = el('interaction');
 const signDialog = el('sign-dialog');
+const portalDialog = el('portal-dialog');
+
+function goToLevel(port) {
+  const params = new URLSearchParams({ from: '5' });
+  if (accountName) params.set('user', accountName);
+  window.location.href = `http://localhost:${port}/?${params.toString()}`;
+}
+
 const directions = { ArrowUp: [0,-1], KeyW: [0,-1], ArrowLeft: [-1,0], KeyA: [-1,0], ArrowDown: [0,1], KeyS: [0,1], ArrowRight: [1,0], KeyD: [1,0] };
 const actions = [...document.querySelectorAll('[data-action]')];
 const names = ['Trainer', 'Slime Lumut', 'Slime Embun', 'Slime Senja'];
@@ -159,14 +199,15 @@ function renderFieldStatus(state) {
   const nearSign = !inside && field.nearSignpost();
   const nearDoor = !inside && field.nearTowerDoor();
   const nearStairs = !inside && field.nearStairs();
+  const nearPortal = !inside && field.nearPortal();
   const atPanel = inside && tower.nearPanel();
   const floor = floors[tower.floor];
   const { x, y, cameraX, cameraY } = (inside ? tower : field).state();
-  const target = atPanel ? (tower.floor === 2 ? 'Guardian Eigen' : 'Panel menara') : nearDoor ? 'Pintu menara' : nearStairs ? 'Tangga basement' : nearSign ? 'Papan POLBAN' : names[nearby] || '–';
+  const target = atPanel ? (tower.floor === 2 ? 'Guardian Eigen' : 'Panel menara') : nearDoor ? 'Pintu menara' : nearStairs ? 'Tangga basement' : nearPortal ? 'Portal Lantai 4' : nearSign ? 'Papan POLBAN' : names[nearby] || '–';
   const debug = `Petak (${x}, ${y}) · Kamera (${cameraX}, ${cameraY}) px · Mode ${battleView ? 'Tanding' : 'Eksplorasi'} · Terdekat ${target} · Simpan ${saveStatus}`;
   el('debug-status').textContent = battleView ? `${debug} · Giliran ${state.turn_no} · Serang / Bertahan ${percentages(state.probabilities)}` : debug;
-  interaction.disabled = !(atPanel || nearDoor || nearStairs || nearSign || (nearby != null && !busy && !pending));
-  interaction.textContent = atPanel ? (tower.floor === 2 ? 'Hadapi Guardian Eigen (E)' : 'Buka panel (E)') : nearDoor ? 'Masuk ke menara (E)' : nearStairs ? 'Turun ke basement (E)' : nearSign ? 'Baca papan POLBAN (E)' : nearby == null ? 'Interaksi (E)' : nearby === 0 ? 'Tantang Trainer (E)' : `Dekati ${names[nearby]} (E)`;
+  interaction.disabled = !(atPanel || nearDoor || nearStairs || nearPortal || nearSign || (nearby != null && !busy && !pending));
+  interaction.textContent = atPanel ? (tower.floor === 2 ? 'Hadapi Guardian Eigen (E)' : 'Buka panel (E)') : nearDoor ? 'Masuk ke menara (E)' : nearStairs ? 'Turun ke basement (E)' : nearPortal ? 'Masuk Portal Lantai 4 (E)' : nearSign ? 'Baca papan POLBAN (E)' : nearby == null ? 'Interaksi (E)' : nearby === 0 ? 'Tantang Trainer (E)' : `Dekati ${names[nearby]} (E)`;
   el('map-title').textContent = inside ? floor.name : 'Pelataran Menara';
   el('overworld').setAttribute('aria-label', el('map-title').textContent);
   el('map-region').textContent = inside ? `Menara JTK · Lantai ${tower.floor + 1}` : 'Vector Valley';
@@ -178,7 +219,7 @@ function renderFieldStatus(state) {
 }
 
 function move(dx, dy) {
-  if (!engine || battleView || signDialog.open || panel.open) return;
+  if (!engine || battleView || signDialog.open || panel.open || portalDialog.open) return;
   if (inside) {
     const transition = tower.move(dx,dy,flags);
     if (transition === 'outside') inside = false;
@@ -345,6 +386,7 @@ login.addEventListener('submit', async (event) => {
     el('logs').replaceChildren();
     for (const turn of logs) showTurn(turn);
     login.reset();
+    el('arrival-banner').hidden = true;
     el('login-view').hidden = true;
     el('game').hidden = false;
     if (fromBasement) enterTower();
@@ -380,12 +422,16 @@ function enterTower() {
   message.textContent = '';
 }
 function interact() {
-  if (!engine || battleView || signDialog.open) return;
+  if (!engine || battleView || signDialog.open || portalDialog.open) return;
   if (panel.open) return;
   if (inside) { if (tower.nearPanel()) openTowerPanel(); return; }
   // Portal ganda: pintu menara adalah jalan masuk mandiri Sprint 5, tangga basement
   // adalah jalan alternatif. Keduanya menuju Lantai 1 dan tidak memuat soal Sprint 04.
   if (field.nearTowerDoor() || field.nearStairs()) {
+  if (field.nearPortal()) {
+  portalDialog.showModal();
+  return;
+}
     enterTower(); render(); return;
   }
   if (field.nearSignpost()) {
@@ -396,6 +442,10 @@ function interact() {
 }
 interaction.addEventListener('click', interact);
 signDialog.addEventListener('close', () => el('field').focus());
+portalDialog.addEventListener('close', () => el('field').focus());
+el('confirm-portal').addEventListener('click', () => goToLevel(3004));
+el('shortcut-level4').addEventListener('click', () => goToLevel(3004));
+el('shortcut-level1').addEventListener('click', () => goToLevel(3001));
 el('back-to-map').addEventListener('click', () => {
   if (!battleView || busy || pending || !engine.leave_battle()) return;
   battleView = false;
@@ -407,7 +457,7 @@ const held = new Set();
 window.addEventListener('keyup', event => held.delete(event.code));
 window.addEventListener('blur', () => held.clear());
 window.addEventListener('keydown', (event) => {
-  if (!engine || battleView || signDialog.open || panel.open || event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input,select,textarea')) return;
+  if (!engine || battleView || signDialog.open || panel.open || portalDialog.open || event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input,select,textarea')) return;
   const direction = directions[event.code];
   if (direction) {
     event.preventDefault();

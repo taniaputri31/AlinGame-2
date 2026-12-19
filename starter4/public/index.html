@@ -37,7 +37,9 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
 
 :root{background:#121b23;color:#f2eedf;font-family:"Segoe UI",system-ui,sans-serif}#overworld{background:#1c2b32;border-color:#43565c;padding:clamp(.65rem,2vw,1.25rem)}.map-head{display:flex;align-items:center;justify-content:space-between;gap:.8rem;margin-bottom:.8rem}.map-head small{color:#aad2c5;letter-spacing:.08em;text-transform:uppercase;font-size:.7rem;font-weight:700}.map-head h2{font-size:clamp(1.2rem,3vw,1.65rem);margin:.12rem 0 0}.map-head output{font:600 .82rem ui-monospace,monospace;color:#f1cb87;text-align:right}.dpad button:first-child,.dpad button:nth-child(2){grid-column:auto}.dpad button:nth-child(5){grid-column:3}.dpad button{min-height:40px}.game-viewport{outline:1px solid #53656b}#overworld p:last-child{margin-bottom:0}.map-controls{gap:.5rem}#lab-dialog{width:min(94vw,39rem);max-height:90dvh;padding:clamp(.9rem,3vw,1.65rem);background:#1e2c37;border:1px solid #819193;color:#f2eedf;border-radius:.65rem}#lab-dialog::backdrop{background:#071019cb}#lab-form{border:0;background:transparent;padding:0}#lab-prompt{white-space:pre-wrap;line-height:1.55}#lab-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr));gap:.5rem .8rem;margin-bottom:1rem}#lab-fields label{margin:0;font-size:.88rem}#lab-fields input{width:100%}#lab-status{color:#f4d081;margin-bottom:0}#lab-status:empty{display:none}
 .login-scene{position:relative;isolation:isolate;background:#17252e;overflow:hidden}.login-scene canvas{position:absolute;z-index:-2;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:pixelated}.login-scene::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#0d1923 0%,#0e1a25d4 19%,transparent 64%)}.login-scene small{color:#f1c27e}.login-scene h1{color:#fff5df;text-shadow:0 2px #17222c}@media(max-width:620px){.login-scene{min-height:12rem}.login-scene h1{padding:0}.login-scene canvas{object-position:center 44%}}
+.arrival-banner{background:#1d3449;border:1px solid #6ba6d8;border-radius:.55rem;padding:.7rem .9rem;margin-bottom:.85rem;color:#d9eeff;font-size:.92rem}
 </style>
+<div id="arrival-banner" class="arrival-banner" hidden role="status"></div>
 <div id="login-view">
   <div class="login-scene"><canvas id="cover" width="240" height="160" aria-hidden="true"></canvas><small>Vector Valley · Sprint 04 · Laboratorium matriks</small><h1>Laboratorium Menara</h1></div>
   <form id="login" aria-labelledby="login-title">
@@ -54,6 +56,10 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
     <header class="map-head"><div><small id="map-region">Vector Valley</small><h2 id="map-title">Pelataran Menara</h2></div><output id="lab-count" aria-label="Panel terverifikasi"></output></header>
       <div id="lab-status-strip" aria-live="polite"></div>
     <canvas class="game-viewport" id="field" width="240" height="160" tabindex="0" aria-label="Peta. Gunakan WASD atau tombol panah untuk bergerak dan E untuk berinteraksi."></canvas>
+    <div class="row" style="margin-top:.5rem">
+      <button type="button" id="shortcut-level3">Kembali ke Lantai 3 (:3003)</button>
+      <button type="button" id="shortcut-level5">Lanjut ke Lantai 5 (:3005)</button>
+    </div>
     <div class="row map-controls">
       <div class="dpad" aria-label="Tombol arah">
         <button type="button" data-move="-1,-1" aria-label="Kiri atas">↖</button>
@@ -119,6 +125,14 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
   <p id="lab-prompt"></p><form id="lab-form"><div id="lab-fields"></div><div class="row"><button class="primary" id="lab-submit">Periksa jawaban</button><button type="button" id="lab-retry" hidden>Coba simpan lagi</button></div></form>
   <p id="lab-status" role="status"></p>
 </dialog>
+<dialog id="portal-dialog" aria-labelledby="portal-title">
+  <h2 id="portal-title">Portal Menara</h2>
+  <p>Kembali ke <strong>Lantai 3 — Pelataran Menara (:3003)</strong>?</p>
+  <form method="dialog" class="row">
+    <button type="button" id="confirm-portal" class="primary">Masuk Portal (Lantai 3)</button>
+    <button value="cancel">Batal</button>
+  </form>
+</dialog>
 <script type="module">
 import { Courtyard } from './courtyard.js';
 import { Basement, labComplete, rooms } from './basement.js';
@@ -134,10 +148,32 @@ const cover = new Basement(el('cover'));
 cover.x = 7; cover.y = 6;
 const panel = el('lab-dialog');
 let underground = false, flags = {}, matrix, accountName, labPending, labSaving = false;
+const urlParams = new URLSearchParams(window.location.search);
+const urlUser = urlParams.get('user')?.trim() || '';
+const fromLevel = urlParams.get('from')?.trim() || '';
+
+if (urlUser) {
+  login.elements.username.value = urlUser;
+  login.elements.password.focus();
+}
+if (fromLevel || urlUser) {
+  const banner = el('arrival-banner');
+  banner.hidden = false;
+  banner.textContent = fromLevel
+    ? `Berpindah dari Level ${fromLevel}${urlUser ? ` sebagai ${urlUser}` : ''} — silakan login untuk melanjutkan ke Lantai 4.`
+    : `Username "${urlUser}" terisi otomatis dari sesi sebelumnya.`;
+}
 const interaction = el('interaction');
-const towerOrigin = 'http://localhost:43108';
+const towerOrigin = 'http://localhost:3005';
 let checkingTower = false;
 const signDialog = el('sign-dialog');
+const portalDialog = el('portal-dialog');
+
+function goToLevel(port) {
+  const params = new URLSearchParams({ from: '4' });
+  if (accountName) params.set('user', accountName);
+  window.location.href = `http://localhost:${port}/?${params.toString()}`;
+}
 const directions = { ArrowUp: [0,-1], KeyW: [0,-1], ArrowLeft: [-1,0], KeyA: [-1,0], ArrowDown: [0,1], KeyS: [0,1], ArrowRight: [1,0], KeyD: [1,0] };
 const actions = [...document.querySelectorAll('[data-action]')];
 const names = ['Trainer', 'Slime Lumut', 'Slime Embun', 'Slime Senja'];
@@ -157,16 +193,17 @@ function renderFieldStatus(state) {
   const nearby = underground ? null : field.nearby();
   const nearSign = !underground && field.nearSignpost();
   const stairs = !underground && field.nearStairs();
+  const nearPortal = !underground && field.nearPortal();
   const atPanel = underground && basement.nearPanel();
   const atTowerStairs = underground && basement.nearTowerStairs();
   const canWarp = atTowerStairs && labComplete(flags);
   const room = rooms[basement.room];
   const { x, y, cameraX, cameraY } = (underground ? basement : field).state();
-  const target = atPanel ? 'Panel matriks' : atTowerStairs ? 'Tangga menara' : stairs ? 'Tangga' : nearSign ? 'Papan POLBAN' : names[nearby] || '–';
+  const target = atPanel ? 'Panel matriks' : atTowerStairs ? 'Tangga menara' : stairs ? 'Tangga' : nearPortal ? 'Portal Lantai 3' : nearSign ? 'Papan POLBAN' : names[nearby] || '–';
   const debug = `Petak (${x}, ${y}) · Kamera (${cameraX}, ${cameraY}) px · Mode ${battleView ? 'Tanding' : 'Eksplorasi'} · Terdekat ${target} · Simpan ${saveStatus}`;
-  el('debug-status').textContent = battleView ? `${debug} · Giliran ${state.turn_no} · Serang / Bertahan ${percentages(state.probabilities)}` : debug;
-  interaction.disabled = checkingTower || !(atPanel || canWarp || stairs || nearSign || (nearby != null && !busy && !pending));
-  interaction.textContent = atPanel ? 'Buka panel (E)' : atTowerStairs ? 'Naik ke menara (E)' : stairs ? 'Turun ke laboratorium (E)' : nearSign ? 'Baca papan POLBAN (E)' : nearby == null ? 'Interaksi (E)' : nearby === 0 ? 'Tantang Trainer (E)' : `Dekati ${names[nearby]} (E)`;
+    el('debug-status').textContent = battleView ? `${debug} · Giliran ${state.turn_no} · Serang / Bertahan ${percentages(state.probabilities)}` : debug;
+    interaction.disabled = checkingTower || !(atPanel || canWarp || stairs || nearPortal || nearSign || (nearby != null && !busy && !pending));
+    interaction.textContent = atPanel ? 'Buka panel (E)' : atTowerStairs ? 'Naik ke menara (E)' : stairs ? 'Turun ke laboratorium (E)' : nearPortal ? 'Masuk Portal Lantai 3 (E)' : nearSign ? 'Baca papan POLBAN (E)' : nearby == null ? 'Interaksi (E)' : nearby === 0 ? 'Tantang Trainer (E)' : `Dekati ${names[nearby]} (E)`;
   el('map-title').textContent = underground ? room.name : 'Pelataran Menara';
   el('overworld').setAttribute('aria-label', el('map-title').textContent);
   el('map-region').textContent = underground ? `Laboratorium Menara · B${basement.room+1}` : 'Vector Valley';
@@ -183,7 +220,7 @@ function renderFieldStatus(state) {
 }
 
 function move(dx, dy) {
-  if (!engine || battleView || signDialog.open || panel.open || checkingTower) return;
+  if (!engine || battleView || signDialog.open || panel.open || portalDialog.open || checkingTower) return;
   if (underground) {
     const transition = basement.move(dx,dy,flags);
     if (transition === 'outside') underground = false;
@@ -341,7 +378,9 @@ login.addEventListener('submit', async (event) => {
     const wasm = await import('./legacy/game_wasm.js');
     matrix = await import('./pkg/game_wasm.js');
     await Promise.all([wasm.default(), matrix.default()]);
-    const { state } = await api('/api/login', Object.fromEntries(new FormData(login)));
+    const credentials = Object.fromEntries(new FormData(login));
+    accountName = credentials.username.trim();
+    const { state } = await api('/api/login', credentials);
     flags = state;
     accountName = login.elements.username.value.trim();
     const logs = await api('/api/battle-logs');
@@ -349,6 +388,7 @@ login.addEventListener('submit', async (event) => {
     el('logs').replaceChildren();
     for (const turn of logs) showTurn(turn);
     login.reset();
+    el('arrival-banner').hidden = true;
     el('login-view').hidden = true;
     el('game').hidden = false;
     render();
@@ -389,7 +429,9 @@ async function warpToTower() {
     if (!response.ok) throw new Error();
     const ready = await response.json();
     if (ready.sprint !== 5 || ready.entrance !== 'basement') throw new Error();
-    window.location.assign(`${towerOrigin}/?entrance=basement`);
+    const params = new URLSearchParams({ entrance: 'basement', from: '4' });
+    if (accountName) params.set('user', accountName);
+    window.location.assign(`${towerOrigin}/?${params.toString()}`);
     message.textContent = '';
   } catch {
     message.textContent = `Sprint 05 belum dapat dijangkau di ${towerOrigin}. Buka paket vector-valley-starter-sprint5, build WASM dari folder game_wasm dengan \`wasm-pack build --target web --out-dir ../public/pkg\`, lalu jalankan \`cargo run --locked\` dari folder server. Biarkan server berjalan, lalu pilih Naik ke menara lagi.`;
@@ -407,6 +449,10 @@ function interact() {
     return;
   }
   if (field.nearStairs()) { basement.enter(0); underground = true; message.textContent = ''; render(); return; }
+  if (field.nearPortal()) {
+    portalDialog.showModal();
+    return;
+  }
   if (field.nearSignpost()) {
     signDialog.showModal();
   } else {
@@ -415,6 +461,15 @@ function interact() {
 }
 interaction.addEventListener('click', interact);
 signDialog.addEventListener('close', () => el('field').focus());
+portalDialog.addEventListener('close', () => el('field').focus());
+el('confirm-portal').addEventListener('click', () => goToLevel(3003));
+el('confirm-portal').addEventListener('click', () => goToLevel(3003));
+el('shortcut-level3').addEventListener('click', () => goToLevel(3003));
+el('shortcut-level5').addEventListener('click', () => {
+  const params = new URLSearchParams({ entrance: 'basement', from: '4' });
+  if (accountName) params.set('user', accountName);
+  window.location.href = `${towerOrigin}/?${params.toString()}`;
+});
 el('back-to-map').addEventListener('click', () => {
   if (!battleView || busy || pending || !engine.leave_battle()) return;
   battleView = false;
@@ -426,7 +481,7 @@ const held = new Set();
 window.addEventListener('keyup', event => held.delete(event.code));
 window.addEventListener('blur', () => held.clear());
 window.addEventListener('keydown', (event) => {
-  if (!engine || battleView || signDialog.open || panel.open || event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input,select,textarea')) return;
+  if (!engine || battleView || signDialog.open || panel.open || portalDialog.open || event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input,select,textarea')) return;
   const direction = directions[event.code];
   if (direction) {
     event.preventDefault();

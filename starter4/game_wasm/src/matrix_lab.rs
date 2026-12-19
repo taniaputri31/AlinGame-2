@@ -201,12 +201,48 @@ fn reduce(m: &mut Matrix, limit: usize) -> (Vec<usize>, usize, f64) {
     (pivots, swaps, product)
 }
 
-pub fn solve_spl_non_homogen(_a: &Matrix, _b: &[f64]) -> NonHomogenSolution {
-    todo!("Bedakan solusi unik, tak hingga, dan sistem tidak konsisten.")
+pub fn solve_spl_non_homogen(a: &Matrix, b: &[f64]) -> NonHomogenSolution {
+    assert_eq!(a.rows, b.len(), "jumlah elemen b harus sama dengan jumlah baris A");
+    let n = a.cols;
+    // Matriks augmented [A | b].
+    let mut augmented = Matrix::new(a.rows, n + 1, vec![0.0; a.rows * (n + 1)]);
+    for i in 0..a.rows {
+        for j in 0..n {
+            augmented.set(i, j, a.get(i, j));
+        }
+        augmented.set(i, n, b[i]);
+    }
+    let (pivots, _, _) = reduce(&mut augmented, n);
+    // Baris tanpa pivot yang ruas kanannya bukan nol berarti 0 = bilangan bukan nol.
+    for r in pivots.len()..a.rows {
+        if augmented.get(r, n).abs() > EPS {
+            return NonHomogenSolution::Inconsistent;
+        }
+    }
+    if pivots.len() == n {
+        NonHomogenSolution::Unique((0..n).map(|i| augmented.get(i, n)).collect())
+    } else {
+        NonHomogenSolution::Infinite
+    }
 }
-pub fn solve_spl_homogen(_a: &Matrix) -> HomogenSolution {
-    todo!("Jika ada variabel bebas, kembalikan satu vektor kernel bukan nol.")
+
+pub fn solve_spl_homogen(a: &Matrix) -> HomogenSolution {
+    let n = a.cols;
+    let mut m = a.clone();
+    let (pivots, _, _) = reduce(&mut m, n);
+    // Cari kolom pertama yang bukan kolom pivot (variabel bebas).
+    let Some(free) = (0..n).find(|c| !pivots.contains(c)) else {
+        return HomogenSolution::TrivialOnly;
+    };
+    // Variabel bebas = 1, variabel pivot = -(entri baris pivot di kolom bebas).
+    let mut v = vec![0.0; n];
+    v[free] = 1.0;
+    for (row, &pivot_col) in pivots.iter().enumerate() {
+        v[pivot_col] = -m.get(row, free);
+    }
+    HomogenSolution::NonTrivial(v)
 }
+
 pub fn cross_product_3d(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [
         a[1] * b[2] - a[2] * b[1],
