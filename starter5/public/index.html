@@ -428,11 +428,11 @@ function interact() {
   // Portal ganda: pintu menara adalah jalan masuk mandiri Sprint 5, tangga basement
   // adalah jalan alternatif. Keduanya menuju Lantai 1 dan tidak memuat soal Sprint 04.
   if (field.nearTowerDoor() || field.nearStairs()) {
-  if (field.nearPortal()) {
-  portalDialog.showModal();
-  return;
-}
     enterTower(); render(); return;
+  }
+  if (field.nearPortal()) {
+    portalDialog.showModal();
+    return;
   }
   if (field.nearSignpost()) {
     signDialog.showModal();
