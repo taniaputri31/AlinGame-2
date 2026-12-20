@@ -303,12 +303,46 @@ function drawPortal(ctx, x, y, time) {
   rect(ctx, '#ffffff', x + 6, y + 6, 4, 4);
 }
 
-function drawSignpost(ctx, x, y, image) {
-  if (image?.complete && image.naturalWidth) {
-    ctx.drawImage(image, x - 8, y - 4);
-  } else {
-    rect(ctx, '#644433', x + 6, y + 6, 5, 9);
-    rect(ctx, '#395b61', x - 7, y - 2, 30, 10);
+const LAB_SIGN_FONT = {
+  L: ['100', '100', '100', '100', '111'],
+  A: ['010', '101', '111', '101', '101'],
+  B: ['110', '101', '110', '101', '110'],
+  O: ['111', '101', '101', '101', '111'],
+  R: ['110', '101', '110', '101', '101'],
+  T: ['111', '010', '010', '010', '010'],
+  I: ['1', '1', '1', '1', '1'],
+  U: ['101', '101', '101', '101', '111'],
+  M: ['10001', '11011', '10101', '10001', '10001'],
+};
+
+function drawSignpost(ctx, x, y) {
+  // Tiang besi bergaya panel laboratorium
+  rect(ctx, '#131923', x + 5, y + 6, 7, 10);
+  rect(ctx, '#91a0ac', x + 6, y + 6, 2, 9);
+  rect(ctx, '#556478', x + 8, y + 6, 3, 9);
+  rect(ctx, '#202837', x + 6, y + 14, 5, 1);
+
+  // Bingkai metalik dan layar gelap laboratorium
+  const bx = x - 20;
+  const by = y - 6;
+  rect(ctx, '#131923', bx, by, 57, 13);
+  rect(ctx, '#91a0ac', bx + 1, by + 1, 55, 11);
+  rect(ctx, '#556478', bx + 2, by + 2, 53, 9);
+  rect(ctx, '#102829', bx + 3, by + 3, 51, 7);
+  rect(ctx, '#71dfdc', bx + 1, by + 1, 2, 2);
+  rect(ctx, '#71dfdc', bx + 54, by + 1, 2, 2);
+
+  // Teks pixel art "LABORATORIUM"
+  let cx = bx + 5;
+  const cy = by + 4;
+  for (const ch of 'LABORATORIUM') {
+    const glyph = LAB_SIGN_FONT[ch];
+    for (let row = 0; row < glyph.length; row++) {
+      for (let col = 0; col < glyph[row].length; col++) {
+        if (glyph[row][col] === '1') rect(ctx, '#71dfdc', cx + col, cy + row, 1, 1);
+      }
+    }
+    cx += glyph[0].length + 1;
   }
 }
 
