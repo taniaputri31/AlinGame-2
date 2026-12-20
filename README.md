@@ -1,6 +1,6 @@
-# Vector Valley - Integrasi Starter 1, 2, dan 3
+# Vector Valley - Integrasi Starter 1 sampai 5
 
-Repositori ini berisi tiga level game Vector Valley (Rust + WebAssembly, Axum, SQLite).
+Repositori ini berisi lima level game Vector Valley (Rust + WebAssembly, Axum, SQLite).
 Setiap level berdiri sendiri dengan server, database `game.db`, dan sesi login sendiri.
 Pemain berpindah antar level lewat **portal**.
 
@@ -9,9 +9,13 @@ Pemain berpindah antar level lewat **portal**.
 | Lantai 1 | `starter1/` | Bab 3 - Vektor Euclidean | **3001** | http://localhost:3001 |
 | Lantai 2 | `starter2/` | Bab 4 - Basis & ruang vektor | **3002** | http://localhost:3002 |
 | Lantai 3 | `starter3/` | Bab 5 - Rantai Markov | **3003** | http://localhost:3003 |
+| Lantai 4 | `starter4/` | Pelataran & Laboratorium Matriks (basement B1-B4) | **3004** | http://localhost:3004 |
+| Lantai 5 | `starter5/` | Puncak Menara (subruang, transformasi linear, nilai eigen) | **3005** | http://localhost:3005 |
 
 Detail tiap level ada di `starterN/README.md`. Prasyarat (Rust, target `wasm32-unknown-unknown`,
 `wasm-pack`, C/C++ build tools) ada di [`starter1/docs/PANDUAN_INSTALASI.md`](starter1/docs/PANDUAN_INSTALASI.md).
+
+**Penjelasan alur login, cara menjalankan, dan akun uji coba ada di [`README_LOGIN.md`](README_LOGIN.md).**
 
 ---
 
@@ -20,10 +24,10 @@ Detail tiap level ada di `starterN/README.md`. Prasyarat (Rust, target `wasm32-u
 Dari folder akar repo, di PowerShell:
 
 ```powershell
-.\run_all.ps1            # kompilasi WASM bila belum ada, lalu jalankan 3 server
+.\run_all.ps1            # kompilasi WASM bila belum ada, lalu jalankan 5 server
 .\run_all.ps1 -Build     # paksa kompilasi ulang WASM semua level
 .\run_all.ps1 -NoBrowser # jangan buka peramban otomatis
-.\run_all.ps1 -Stop      # hentikan server di port 3001-3003
+.\run_all.ps1 -Stop      # hentikan server di port 3001-3005
 ```
 
 Jika PowerShell menolak menjalankan skrip, izinkan sementara untuk sesi ini:
@@ -32,7 +36,7 @@ Jika PowerShell menolak menjalankan skrip, izinkan sementara untuk sesi ini:
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 ```
 
-Kompilasi pertama bisa memakan beberapa menit. Tunggu sampai ketiga jendela server
+Kompilasi pertama bisa memakan beberapa menit. Tunggu sampai kelima jendela server
 menampilkan `Server berjalan di http://localhost:<port>`.
 
 ## Cara menjalankan manual (macOS / Linux / tanpa skrip)
@@ -46,7 +50,8 @@ cd ../server
 VECTOR_VALLEY_PORT=3001 cargo run
 ```
 
-Ganti `starter1` dan port untuk level lain (`starter2` -> 3002, `starter3` -> 3003).
+Ganti `starter1` dan port untuk level lain (`starter2` -> 3002, `starter3` -> 3003,
+`starter4` -> 3004, `starter5` -> 3005).
 Di PowerShell, gunakan `$env:VECTOR_VALLEY_PORT='3002'; cargo run --locked`.
 
 ---
@@ -73,11 +78,24 @@ Di PowerShell, gunakan `$env:VECTOR_VALLEY_PORT='3002'; cargo run --locked`.
   | starter1 | `vector_valley_session_starter1` |
   | starter2 | `vector_valley_session` |
   | starter3 | `vector_valley_session_sprint03_student` |
+  | starter4 | `vector_valley_session_sprint04` |
+  | starter5 | `vector_valley_session_sprint05_student` |
 
   Jangan menyamakan nama ini; sesi level lain akan saling menimpa.
-- Starter 1 sudah membaca `?user=` dan mengisi kolom nama pengguna otomatis. Agar hal yang sama
-  berlaku di Starter 2 dan 3, `public/index.html` masing-masing perlu membaca parameter tersebut
-  dengan cara yang sama (lihat `starter1/public/index.html`, bagian `userFromUrl`).
+- Kelima level sudah membaca `?user=` dan mengisi kolom nama pengguna otomatis
+  (lihat `public/index.html` tiap level, misalnya `userFromUrl` di `starter1` atau `urlUser` di `starter4`).
+- Login pertama dengan nama pengguna baru otomatis membuat akun di level tersebut. Detail alur login,
+  pesan galat, dan akun uji coba ada di [`README_LOGIN.md`](README_LOGIN.md).
+
+## Alur pindah level lainnya
+
+| Dari | Ke | Cara |
+| :--- | :--- | :--- |
+| Lantai 2 | Lantai 1 dan 3 | Portal L1 dan L3 di peta (portal L3 butuh jembatan selesai) |
+| Lantai 3 | Lantai 2 | Portal, atau tombol pintasan ke Lantai 1, 2, dan 4 |
+| Lantai 4 | Lantai 3 | Portal di pelataran |
+| Lantai 4 | Lantai 5 | Selesaikan B1-B4, lalu tangga di kanan B4 (server Lantai 5 harus menyala) |
+| Lantai 5 | Lantai 4 dan 1 | Tombol pintasan "Kembali ke Lantai 4" dan "Pintasan ke Lantai 1" |
 
 ---
 
@@ -88,7 +106,8 @@ Di PowerShell, gunakan `$env:VECTOR_VALLEY_PORT='3002'; cargo run --locked`.
 | `WASM belum dikompilasi` di halaman login | Jalankan `.\run_all.ps1 -Build` atau `wasm-pack build` manual di `game_wasm/`. |
 | Server gagal start: port sudah dipakai | Jalankan `.\run_all.ps1 -Stop`, atau ubah `VECTOR_VALLEY_PORT`. |
 | Tombol E tidak bereaksi | Pastikan pemain berada dalam radius 24 piksel dari portal dan progres berhasil disimpan (cek pesan di pojok kanan atas). |
-| Portal membuka halaman kosong | Server Starter 2 belum berjalan di port 3002. |
+| Portal membuka halaman kosong | Server level tujuan belum berjalan di port-nya (3001-3005). |
+| `AddrInUse` saat `cargo run` | Port masih dipakai server lama. Jalankan `.\run_all.ps1 -Stop` lalu ulangi. |
 | Diminta login ulang setelah pindah level | Normal: kata sandi tidak dibawa lewat URL. |
 
 ## Konvensi commit
