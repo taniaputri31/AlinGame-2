@@ -109,8 +109,3 @@ Di PowerShell, gunakan `$env:VECTOR_VALLEY_PORT='3002'; cargo run --locked`.
 | Portal membuka halaman kosong | Server level tujuan belum berjalan di port-nya (3001-3005). |
 | `AddrInUse` saat `cargo run` | Port masih dipakai server lama. Jalankan `.\run_all.ps1 -Stop` lalu ulangi. |
 | Diminta login ulang setelah pindah level | Normal: kata sandi tidak dibawa lewat URL. |
-
-## Konvensi commit
-
-`feat(starterN): ...` untuk fitur level, `fix(starterN): ...` untuk perbaikan, dan
-`chore(root): ...` untuk berkas di akar repo (skrip, dokumentasi integrasi).
