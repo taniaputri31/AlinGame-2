@@ -53,7 +53,7 @@ body:has(#login-view:not([hidden])){min-height:100dvh;display:grid;place-items:c
 <p id="message" role="status"></p>
 <main id="game" hidden>
   <section id="overworld" aria-label="Peta Pelataran Menara">
-    <header class="map-head"><div><small id="map-region">Vector Valley</small><h2 id="map-title">Pelataran Menara</h2></div><output id="lab-count" aria-label="Panel terverifikasi"></output></header>
+   <header class="map-head"><div><small id="map-region">Vector Valley</small><h2 id="map-title">Pelataran Menara</h2></div><div><output id="account-name" aria-label="Akun yang login"></output><output id="lab-count" aria-label="Panel terverifikasi"></output></div></header>
       <div id="lab-status-strip" aria-live="polite"></div>
     <canvas class="game-viewport" id="field" width="240" height="160" tabindex="0" aria-label="Peta. Gunakan WASD atau tombol panah untuk bergerak dan E untuk berinteraksi."></canvas>
     <div class="row" style="margin-top:.5rem">
@@ -391,6 +391,7 @@ login.addEventListener('submit', async (event) => {
     el('arrival-banner').hidden = true;
     el('login-view').hidden = true;
     el('game').hidden = false;
+    el('account-name').textContent = `Akun: ${accountName}`;
     render();
     el('field').focus();
   } catch (error) {
