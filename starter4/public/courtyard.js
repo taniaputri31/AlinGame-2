@@ -128,17 +128,21 @@ function drawGround(ctx, tx, ty, time) {
   const fleckY = y + 3 + ((seed >>> 12) % 9);
 
   if (tx === STAIRS.x && ty === STAIRS.y) {
-    // Cool stone steps descend between brass-capped rails into the dark opening.
-    rect(ctx, '#43565b', x, y, 16, 16);
-    rect(ctx, '#222c39', x + 2, y + 1, 12, 13);
+    // Tangga metalik laboratorium dengan rel baja dan lampu penunjuk cyan
+    const glow = Math.floor(time / 350) % 2 ? '#71dfdc' : '#408b94';
+    rect(ctx, '#131923', x, y, 16, 16);
+    rect(ctx, '#91a0ac', x + 1, y + 1, 14, 14);
+    rect(ctx, '#556478', x + 2, y + 2, 12, 12);
+    rect(ctx, '#0e1722', x + 3, y + 2, 10, 12);
     for (let step = 0; step < 4; step++) {
-      const inset = 4 - Math.floor(step / 2);
-      rect(ctx, ['#495460', '#65757a', '#8b9a98', '#c2c7af'][step],
-        x + inset, y + 3 + step * 3, 16 - inset * 2, 2);
+      const sy = y + 3 + step * 3;
+      rect(ctx, ['#2b3b4c', '#3c5064', '#556b7d', '#7b92a3'][step], x + 3, sy, 10, 2);
+      rect(ctx, ['#3c5064', '#556b7d', '#7b92a3', '#a8bcc8'][step], x + 4, sy, 8, 1);
     }
-    for (const side of [0, 14]) {
-      rect(ctx, '#6d6258', x + side, y + 1, 2, 14);
-      rect(ctx, '#e2bf7b', x + side, y + 1, 2, 2);
+    for (const side of [1, 13]) {
+      rect(ctx, '#131923', x + side, y + 1, 2, 14);
+      rect(ctx, '#91a0ac', x + side, y + 2, 1, 12);
+      rect(ctx, glow, x + side, y + 1, 2, 2);
     }
     return;
   }
